@@ -2803,14 +2803,14 @@ plot_posthoc_tertile_cnb_spd
 
 # Main Effects
 
-  - Global LGI declined nonlinearly with age, with a modest departure from linearity. [`lgi ~ s(age)`](#main-age)
-  - Global LGI was positively and linearly associated with SES, with no evidence of significant nonlinearity. [`lgi ~ ses`](#main-ses)
-  - Global LGI was significantly higher in males than females (p < 0.001). [`lgi ~ sex`](#main-sex)
-  - Global LGI declined with increasing trauma exposure, with evidence of modest nonlinearity in the relationship. [`lgi ~ s(trauma, k = 7)`](#main-trauma)
+  - Global LGI declined nonlinearly with age. [`lgi ~ s(age)`](#main-age)
+  - Global LGI was positively associated with SES. [`lgi ~ ses`](#main-ses)
+  - Global LGI was significantly higher in males than females. [`lgi ~ sex`](#main-sex)
+  - Global LGI was negatively associated with trauma exposure. [`lgi ~ trauma`](#main-trauma)
 
 ## Global LGI ~ Age {#main-age}
 
-Global LGI was significantly negatively associated with age, with evidence that this relationship was nonlinear, although the nonlinearity was relatively subtle. The nonlinear age model was favored over the linear model based on AIC and the significance of the additional nonlinear component. In the final model, age was significantly associated with global LGI (edf = 3.232, p < 0.001), explaining approximately 31.5% of the deviance. Model diagnostics indicated satisfactory convergence and no evidence of an insufficient basis dimension (k-index = 1.01, p = 0.64). The final model was therefore lgi ~ s(age).
+Global LGI was significantly negatively associated with age, with evidence that this relationship was nonlinear. The nonlinear age model was favored over the linear model based on AIC and the significance of the additional nonlinear component. In the final model, age was significantly associated with global LGI ($EDF = 6.117, F = 417.2, p < 0.001$), explaining approximately 20.6% of the deviance. The final model was therefore `lgi ~ s(age)`.
 
 ::: {.content-visible when-profile="scratch"}
 
@@ -2833,7 +2833,7 @@ data_lgi_age <-
 
 #### Model 1: Linear Age Effect
 
-This model tests whether age has a significant linear association with global LGI. Age was a significant predictor, with increasing age associated with lower global LGI. The model explained approximately 31.0% of the deviance.
+This model tests whether age has a significant linear association with global LGI. Age was significantly negatively associated with global LGI ($\beta = −0.00772, SE = 0.00018, p < 0.001$), adjusting for repeated measurements within participants using a random intercept. The model included 3,269 observations from 1,688 participants. The model explained approximately 17.2% of the deviance.
 
 ```{r}
 #| label: lgi-age-1
@@ -2845,12 +2845,11 @@ model_lgi_age_1 <- gamm(
 )
 
 summary(model_lgi_age_1$gam)
-summary(model_lgi_age_1$lme)
 ```
 
 #### Model 2: Linear and Nonlinear Age Effects
 
-This model tests whether age has significant linear and nonlinear associations with global LGI. Both the linear and nonlinear components of age were significant, with increasing age associated with lower global LGI. The nonlinear component was significant (p = 0.0115, edf = 1.559), suggesting that the relationship between age and LGI deviates modestly from linearity.
+This model tests whether age has significant linear and nonlinear associations with global LGI. Both the linear ($\beta = −0.00853, SE = 0.001928, p < 0.001$) and nonlinear components ($EDF = 4.989, F = 53.58, p < 0.001$) of age were significant, with increasing age associated with lower global LGI, adjusting for repeated measurements within participants using a random intercept. The model included 3,269 observations from 1,688 participants. The model explained approximately 20.6% of the deviance.
 
 ```{r}
 #| label: lgi-age-2
@@ -2862,12 +2861,11 @@ model_lgi_age_2 <- gamm(
 )
 
 summary(model_lgi_age_2$gam)
-summary(model_lgi_age_2$lme)
 ```
 
 #### AIC
 
-Model 2 had a lower AIC than Model 1 (ΔAIC = 4.19), indicating greater support for a nonlinear age association. The significant nonlinear component in Model 2 further suggested that allowing curvature improved the representation of the age–LGI relationship. A nonlinear age specification was therefore selected and implemented as lgi ~ s(age) for the final model, which was refitted using REML.
+Model 2 had a lower AIC than Model 1 ($\Delta AIC = 375.19$), indicating greater support for a nonlinear age association. The significant nonlinear component in Model 2 further suggested that allowing curvature improved the representation of the age–LGI relationship. A nonlinear age specification was therefore selected and implemented as `lgi ~ s(age)` for the final model, which was refitted using REML.
 
 ```{r}
 #| label: lgi-age-selection
@@ -2941,7 +2939,7 @@ plot_lgi_age
 
 ## Global LGI ~ SES {#main-ses}
 
-Global LGI was significantly positively associated with SES, with higher SES associated with higher global LGI. There was insufficient evidence of a nonlinear association, as the nonlinear component was not statistically significant and was effectively penalized to zero. The linear model was selected based on AIC and parsimony. In the final model, SES was significantly associated with global LGI (β = 0.0314, p < 0.001), explaining approximately 4.26% of the deviance. Model diagnostics indicated satisfactory convergence. The final model was therefore lgi ~ ses.
+Global LGI was significantly positively associated with SES, with higher SES associated with higher global LGI. There was insufficient evidence of a nonlinear association, as the nonlinear component was not statistically significant and was effectively penalized to zero. The linear model was selected based on AIC and parsimony. In the final model, SES was significantly associated with global LGI ($\beta = 0.03333, SE = 0.00350, p < 0.001$), explaining approximately 6.5% of the deviance. The final model was therefore `lgi ~ ses`.
 
 ::: {.content-visible when-profile="scratch"}
 
@@ -2964,7 +2962,7 @@ data_lgi_ses <-
 
 #### Model 1: Linear SES Effect
 
-This model tests whether SES has a significant linear association with global LGI. SES was a significant predictor, with higher SES associated with higher global LGI. The model explained approximately 4.26% of the deviance.
+This model tests whether SES has a significant linear association with global LGI. SES was significantly positively associated with global LGI ($\beta = 0.03333, SE = 0.00350, p < 0.001$),adjusting for repeated measurements within participants using a random intercept. The model included 3,269 observations from 1,688 participants. The model explained approximately 6.5% of the deviance.
 
 ```{r}
 #| label: lgi-ses-1
@@ -2976,12 +2974,11 @@ model_lgi_ses_1 <- gamm(
 )
 
 summary(model_lgi_ses_1$gam)
-summary(model_lgi_ses_1$lme)
 ```
 
 #### Model 2: Linear and Nonlinear SES Effects
 
-This model tests whether SES has significant linear and nonlinear associations with global LGI. The linear component of SES was significant, with higher SES associated with higher global LGI. The nonlinear component was not significant (p = 0.222) and was effectively penalized to zero (edf = 0.0001), suggesting an approximately linear relationship between SES and LGI.
+This model tests whether SES has significant linear and nonlinear associations with global LGI. The linear component of SES was significantly positively associated with global LGI ($\beta = 0.03333, SE = 0.00350, p < 0.001$). The nonlinear component was not significant ($EDF = 1.767 \times 10^{-7}, F = 0, p = 0.359$) and was effectively penalized to zero, suggesting an approximately linear relationship between SES and LGI. The model adjusted for repeated measurements within participants using a random intercept and included 3,269 observations from 1,688 participants. The model explained approximately 6.5% of the deviance.
 
 ```{r}
 #| label: lgi-ses-2
@@ -2993,12 +2990,11 @@ model_lgi_ses_2 <- gamm(
 )
 
 summary(model_lgi_ses_2$gam)
-summary(model_lgi_ses_2$lme)
 ```
 
 #### AIC
 
-Both models exhibited nearly identical AIC values (ΔAIC < 0.001), indicating comparable model support. Model 1 had the lowest AIC, while Model 2 had a nearly identical AIC, consistent with its nonlinear SES component being effectively penalized to zero. Model 1 was therefore selected on the basis of AIC and parsimony, retaining a linear effect of SES without an additional nonlinear component.
+Model 1 had lower AIC than Model 2 ($\Delta AIC = 2$), indicating greater support for a linear SES association. Additionally the nonlinear SES component in Model 2 was effectively penalized to zero. A nonlinear age specification was therefore selected and implemented as `lgi ~ ses` for the final model, which was refitted using REML.
 
 ```{r}
 #| label: lgi-ses-selection
@@ -3072,7 +3068,7 @@ plot_lgi_ses
 
 ## Global LGI ~ Sex {#main-sex}
 
-Global LGI differed significantly between sexes, with males exhibiting higher global LGI than females (β = 0.1091, p < 0.001). Sex explained approximately 11.9% of the deviance in global LGI. Model diagnostics indicated satisfactory convergence. The final model was therefore `lgi ~ sex`.
+Global LGI differed significantly between sexes, with females exhibiting lower global LGI than males ($\beta = -0.10977, SE = 0.00696, p < 0.001$). This model explained 12.8% of the deviance in global LGI. The final model was therefore `lgi ~ sex`.
 
 ::: {.content-visible when-profile="scratch"}
 
@@ -3174,7 +3170,7 @@ plot_lgi_sex
 
 ## Global LGI ~ Trauma {#main-trauma}
 
-Global LGI was significantly negatively associated with trauma exposure, with evidence that this relationship was nonlinear. The nonlinear trauma model was favored over the linear model based on AIC and the significance of the additional nonlinear component, although the improvement in model fit was relatively small. In the final model, trauma exposure was significantly associated with global LGI (edf = 2.298, p < 0.001), explaining approximately 4.26% of the deviance. Model diagnostics indicated satisfactory convergence, although the low k-index (0.84, p < 0.001) suggested potential residual structure warranting further examination. The final model was therefore lgi ~ s(trauma, k = 7).
+Global LGI was significantly negatively associated with trauma exposure ($\beta = -0.02313, SE = 0.00291, p < 0.001$), explaining approximately 3.34% of the deviance. The final model was therefore `lgi ~ trauma`.
 
 ::: {.content-visible when-profile="scratch"}
 
@@ -3197,7 +3193,7 @@ data_lgi_trauma <-
 
 #### Model 1: Linear Trauma Effect
 
-This model tests whether trauma exposure has a significant linear association with global LGI. Trauma exposure was a significant pedictor, with greater trauma exposure associated with lower global LGI. The model explained approximately 3.90% of the deviance.
+This model tests whether trauma exposure has a significant linear association with global LGI. Trauma exposure was significantly negatively associated with global LGI ($\beta = -0.02313, SE = 0.00291, p < 0.001$), adjusting for repeated measurements within participants using a random intercept. The model included 3,269 observations from 1,688 participants. The model explained approximately 3.34% of the deviance.
 
 ```{r}
 #| label: lgi-trauma-1
@@ -3209,12 +3205,11 @@ model_lgi_trauma_1 <- gamm(
 )
 
 summary(model_lgi_trauma_1$gam)
-summary(model_lgi_trauma_1$lme)
 ```
 
 #### Model 2: Linear and Nonlinear Trauma Effects
 
-This model tests whether trauma exposure has significant linear and nonlinear associations with global LGI. Both the linear and nonlinear components of trauma exposure were significant, with greater trauma exposure associated with lower global LGI. The nonlinear component was significant (p = 0.0304, edf = 0.640), suggesting that the relationship between trauma exposure and LGI deviates modestly from linearity.
+This model tests whether trauma exposure has significant linear and nonlinear associations with global LGI. Both the linear ($\beta = -0.02313, SE = 0.00291, p < 0.001$) and nonlinear components ($EDF = 1.126 \times 10^{-6}, F = 0, p = 0.037$) of age were significant, with increasing trauma exposure associated with lower global LGI, adjusting for repeated measurements within participants using a random intercept. The nonlinear component of trauma exposure, though significant, was penalized nearly to zero. The model included 3,269 observations from 1,688 participants. The model explained approximately 3.34% of the deviance.
 
 ```{r}
 #| label: lgi-trauma-2
@@ -3226,12 +3221,11 @@ model_lgi_trauma_2 <- gamm(
 )
 
 summary(model_lgi_trauma_2$gam)
-summary(model_lgi_trauma_2$lme)
 ```
 
 #### AIC
 
-Model 2 had a lower AIC than Model 1 (ΔAIC = 1.73), indicating a slight preference for the nonlinear model, although both models exhibited comparable support (ΔAIC < 2). The significant nonlinear component in Model 2 provided additional evidence that allowing curvature improved the representation of the trauma–LGI relationship. A nonlinear trauma specification was therefore selected and implemented as lgi ~ s(trauma, k = 7) for the final model, which was refitted using REML.
+Model 1 had a lower AIC than Model 2 ($\Delta AIC = 2$), indicating a slight preference for the linear model. In model 2, the nonlinear component of trauma exposure, though significant, was penalized nearly to zero. A linear trauma exposure specification was selected and implemented as `lgi ~ trauma` for the final model, which was refitted using REML.
 
 ```{r}
 #| label: lgi-trauma-selection
@@ -3254,7 +3248,7 @@ aic_lgi_trauma
 ```{r}
 #| label: lgi-trauma-final
 model_lgi_trauma_final <- gamm(
-  lgi ~ s(trauma, k = 7),
+  lgi ~ trauma,
   random = list(bblid = ~ 1),
   data = data_lgi_trauma,
   method = "REML"
@@ -3377,7 +3371,7 @@ test_age_ses
 
 #### Model 1: Additive Linear and Nonlinear Effects
 
-This model tests whether age and SES have significant linear and nonlinear associations with global LGI. Both the linear and nonlinear components of age are significant, suggesting a nonlinear relationship between age and LGI. Only the linear component of SES is significant, suggesting a linear relationship between SES and LGI.
+This model tests whether age and SES have significant linear and nonlinear associations with global LGI. Both the linear ($\beta = -0.00873, SE = 0.00194, p < 0.001$) and nonlinear ($EDF = 5.015, F = 55.24, p < 0.001$) components of age are significant, suggesting a nonlinear relationship between age and LGI. While the linear component of SES is significant ($\beta = 0.035447, SE = 0.003063, p < 0.001 $), the nonlinear component was not significant ($EDF = 1.428 \times 10^{-7}, F = 0.00, p = 0.284$), suggesting a linear relationship between SES and LGI. The model explained approximately 27.5% of the deviance.
 
 ```{r}
 #| label: lgi-age-ses-1
@@ -3392,12 +3386,11 @@ model_lgi_age_ses_1 <- gamm(
 )
 
 summary(model_lgi_age_ses_1$gam)
-summary(model_lgi_age_ses_1$lme)
 ```
 
 #### Model 2: Linear Interaction with Nonlinear Main Effects
 
-This model tests whether a linear interaction between age and SES is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The linear interaction was not significant, suggesting insufficient evidence of an interaction between age and SES. Both the linear and nonlinear components of age are significant, suggesting a nonlinear relationship between age and LGI. Only the linear component of SES is significant, suggesting a linear relationship between SES and LGI.
+This model tests whether a linear interaction between age and SES is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The linear interaction was not significant ($\beta = 7.217 \times 10^{-5}, SE = 1.543 \times 10^{-4}, p = 0.64$), suggesting insufficient evidence of an interaction between age and SES. Both the linear and nonlinear components of age are significant, suggesting a nonlinear relationship between age and LGI. Only the linear component of SES is significant, suggesting a linear relationship between SES and LGI. The model explained approximately 27.4% of the deviance.
 
 ```{r}
 #| label: lgi-age-ses-2
@@ -3411,12 +3404,11 @@ model_lgi_age_ses_2 <- gamm(
 )
 
 summary(model_lgi_age_ses_2$gam)
-summary(model_lgi_age_ses_2$lme)
 ```
 
 #### Model 3: Tensor Product Interaction with Nonlinear Main Effects
 
-This model tests whether a potentially nonlinear interaction between age and SES is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The interaction was not significant, suggesting insufficient evidence of an interaction between age and SES. The smooth effect of age was significant, suggesting a nonlinear relationship between age and LGI. The smooth effect of SES was significant (edf = 1.000), suggesting a linear relationship between SES and LGI.
+This model tests whether a potentially nonlinear interaction between age and SES is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The nonlinear interaction was not significant ($EDF = 2.729, F = 0.921, p = 0.286$), suggesting insufficient evidence of a nonlinear interaction between age and SES. The smooth effect of age was significant ($EDF = 6.022, F = 431.61, p < 0.001$), suggesting a nonlinear relationship between age and LGI. The smooth effect of SES was significant ($EDF = 1.000, F = 135.09, p < 0.001$), suggesting a linear relationship between SES and LGI. The model explained approximately 27.4% of the deviance.
 
 ```{r}
 #| label: lgi-age-ses-3
@@ -3430,12 +3422,11 @@ model_lgi_age_ses_3 <- gamm(
 )
 
 summary(model_lgi_age_ses_3$gam)
-summary(model_lgi_age_ses_3$lme)
 ```
 
 #### Model 4: Additive Nonlinear Age Effect and Linear SES Effect
 
-This model includes a nonlinear effect of age and a linear effect of SES on global LGI, without an interaction. Both the nonlinear age smooth and the linear SES term were statistically significant, suggesting that age has a nonlinear association with global LGI, whereas SES has a linear association.
+This model includes a nonlinear effect of age and a linear effect of SES on global LGI, without an interaction. Both the linear ($\beta = -0.00873, SE = 0.00194, p < 0.001$) and nonlinear ($EDF = 5.015, F = 55.24, p < 0.001$) contributions of age were significant, suggesting that age has a nonlinear association with global LGI. Additionally, SES was significantly positively associated with global LGI ($\beta = 0.03545, SE = 0.00306, p < 0.001$). The model explained approximately 27.5% of the deviance.
 
 ```{r}
 #| label: lgi-age-ses-4
@@ -3449,12 +3440,11 @@ model_lgi_age_ses_4 <- gamm(
 )
 
 summary(model_lgi_age_ses_4$gam)
-summary(model_lgi_age_ses_4$lme)
 ```
 
 #### AIC
 
-All four models exhibited similar AIC values (ΔAIC < 2), indicating comparable model support. Although Model 2 had the lowest AIC, neither the linear nor tensor product interaction was statistically significant. Models 1 and 4 exhibited nearly identical AIC values, consistent with the nonlinear SES component in Model 1 being penalized effectively to zero. Model 4 was selected on the basis of parsimony, retaining a nonlinear effect of age and a linear effect of SES without an interaction.
+Model 4 exhibited the lowest AIC, with Model 1 showing marginally less support ($\Delta AIC = 2.00$). Models 2 and 3 exhibited progressively higher AIC values ($\Delta AIC = 3.78$ and $6.52$, respectively), indicating reduced support for more complex specifications. The nearly identical fit of Models 1 and 4, despite the additional smooth term for SES in Model 1, suggests that modeling SES nonlinearly provided little improvement. Model 4 was therefore selected on the basis of model fit and parsimony, retaining a nonlinear effect of age and a linear effect of SES without an interaction.
 
 ```{r}
 #| label: lgi-age-ses-selection
@@ -3637,7 +3627,7 @@ plot_lgi_age_ses_2
 
 ## Global LGI ~ Age x Sex {#two-age-sex}
 
-Age differed significantly by sex, with females being slightly older than males on average. When modeled together, global LGI showed a significant nonlinear association with age and a significant main effect of sex, with males exhibiting higher global LGI than females after accounting for age. Neither the linear nor nonlinear age × sex interaction was statistically significant, suggesting insufficient evidence that the relationship between age and global LGI differs by sex. The most complex model supported by the data was therefore `lgi ~ s(age) + sex`.
+Age differed significantly by sex, with females being slightly older than males on average. When modeled together, global LGI showed a significant nonlinear association with age and a significant main effect of sex, with males exhibiting higher global LGI than females at the centered reference age. Although the linear age × sex interaction was not statistically significant, the nonlinear interaction was significant, suggesting that the relationship between age and global LGI differs nonlinearly by sex. The best-supported model was therefore `lgi ~ s(age, by = sex) + sex`, explaining 32.1% of the deviance.
 
 ::: {.content-visible when-profile="scratch"}
 
@@ -3705,7 +3695,7 @@ plot_age_sex
 
 #### Model 1: Additive Sex Effect with Linear and Nonlinear Age Components
 
-This model tests whether age and sex are significantly associated with global LGI while allowing a nonlinear age effect. Both the linear and nonlinear components of age were significant, suggesting a nonlinear relationship between age and LGI after accounting for sex. Sex was also significant, with males exhibiting higher global LGI than females after accounting for age.
+This model tests whether age and sex are significantly associated with global LGI while allowing a nonlinear age effect. Both the linear ($\beta = -0.00856, SE = 0.00191, p < 0.001$) and nonlinear ($EDF = 4.964, F = 54.56, p <0.001 $) components of age were significant, suggesting a nonlinear relationship between age and LGI after accounting for sex. Sex was also significant, with females exhibiting lower global LGI than males after accounting for age ($\beta = -0.10233, SE = 0.00611, p < 0.001$). The model included 3,269 observations from 1,688 participants and adjusted for repeated measurements within participants using a random intercept. The model explained approximately 32.2% of the deviance.
 
 ```{r}
 #| label: lgi-age-sex-1
@@ -3717,12 +3707,11 @@ model_lgi_age_sex_1 <- gamm(
 )
 
 summary(model_lgi_age_sex_1$gam)
-summary(model_lgi_age_sex_1$lme)
 ```
 
 #### Model 2: Linear Interaction with Nonlinear Age Effect
 
-This model tests whether a linear interaction between age and sex is significantly associated with global LGI while allowing a nonlinear age effect. The linear interaction was not significant, suggesting insufficient evidence that the relationship between age and LGI differs by sex. Both the linear and nonlinear components of age were significant, suggesting a nonlinear relationship between age and LGI. Sex was also significant, with males exhibiting higher global LGI than females after accounting for age.
+This model tests whether a linear interaction between age and sex is significantly associated with global LGI while allowing a nonlinear age effect. The linear interaction was significant ($\beta = -0.000979, SE = 0.000336, p = 0.0036$), suggesting that the relationship between age and LGI differs by sex. Both the linear ($\beta = -0.007959, SE = 0.001939, p < 0.001 $) and nonlinear ($EDF = 5.01, F = 55.88, p < 0.001 $) components of age were significant, suggesting a nonlinear relationship between age and LGI. Sex was also significant, with females exhibiting lower global LGI than males after accounting for age ($\beta = -0.103389, SE = 0.006127, p < 0.001$).
 
 ```{r}
 #| label: lgi-age-sex-2
@@ -3734,12 +3723,11 @@ model_lgi_age_sex_2 <- gamm(
 )
 
 summary(model_lgi_age_sex_2$gam)
-summary(model_lgi_age_sex_2$lme)
 ```
 
 #### Model 3: Linear and Nonlinear Interactions with Nonlinear Age Effect
 
-This model tests whether linear and nonlinear interactions between age and sex are significantly associated with global LGI while allowing a nonlinear age effect. Neither the linear nor nonlinear interaction was significant, suggesting insufficient evidence that the relationship between age and LGI differs by sex. Both the linear and nonlinear components of age were significant, suggesting a nonlinear relationship between age and LGI. Sex was also significant, with males exhibiting higher global LGI than females after accounting for age.
+This model tests whether linear and nonlinear interactions between age and sex are significantly associated with global LGI while allowing a nonlinear age effect. The linear interaction was not significant ($\beta = -0.001564, SE = 0.002310, p = 0.498$), whereas the nonlinear interaction was significant ($EDF = 3.58, F = 4.40, p < 0.001$), suggesting that the relationship between age and LGI differs nonlinearly by sex. Both the linear ($\beta = -0.007591, SE = 0.002691, p = 0.005$) and nonlinear ($EDF = 5.12, F = 45.97, p < 0.001$) components of age were significant, supporting a nonlinear relationship between age and LGI. Sex was also significant, with females exhibiting lower global LGI than males after accounting for age ($\beta = -0.104451, SE = 0.006138, p < 0.001$).
 
 ```{r}
 #| label: lgi-age-sex-3
@@ -3753,12 +3741,11 @@ model_lgi_age_sex_3 <- gamm(
 )
 
 summary(model_lgi_age_sex_3$gam)
-summary(model_lgi_age_sex_3$lme)
 ```
 
 #### AIC
 
-All three models exhibited similar AIC values (ΔAIC < 2), indicating comparable model support. Model 1 had the lowest AIC, while Models 2 and 3 had nearly identical AIC values. Neither the linear nor nonlinear age × sex interaction was statistically significant, and the nonlinear interaction in Model 3 was effectively penalized to zero. Model 1 was therefore selected on the basis of both AIC and parsimony, retaining a nonlinear effect of age and a main effect of sex without an interaction.
+Model 3 exhibited the lowest AIC, with Models 2 and 1 showing substantially less support ($\Delta AIC = 20.81$ and $27.27$, respectively). Although the linear age × sex interaction was not statistically significant, the nonlinear interaction was significant, indicating that the relationship between age and LGI differs nonlinearly by sex. Model 3 was therefore selected on the basis of superior model fit despite its greater complexity, retaining both linear and nonlinear age × sex interactions.
 
 ```{r}
 #| label: lgi-age-sex-selection
@@ -3838,7 +3825,7 @@ plot_lgi_age_sex
 
 ## Global LGI ~ Age x Trauma {#two-age-trauma}
 
-Age and trauma exposure were significantly positively correlated. When modeled together, both age and trauma exposure showed significant linear associations with global LGI. There was also a significant linear age × trauma interaction, indicating that the association between trauma exposure and global LGI varied with age. Although an additive model suggested a nonlinear association with age, this nonlinear effect was no longer significant after accounting for the interaction. A more flexible tensor product interaction was also not significant. The most parsimonious model supported by the data was therefore `lgi ~ age * trauma`.
+Age and trauma exposure were significantly positively correlated. When modeled together, global LGI showed a significant nonlinear association with age and a significant negative linear association with trauma exposure, with greater trauma exposure associated with lower global LGI after accounting for age. Neither the linear nor nonlinear age × trauma interaction was statistically significant, suggesting insufficient evidence that the association between trauma exposure and global LGI varies with age. The additive model exhibited the lowest AIC, with more complex models providing no improvement in fit. The most parsimonious model supported by the data was therefore `lgi ~ s(age) + trauma`.
 
 ::: {.content-visible when-profile="scratch"}
 
@@ -3937,7 +3924,7 @@ plot_age_trauma
 
 #### Model 1: Additive Linear and Nonlinear Effects
 
-This model tests whether age and trauma exposure have significant linear and nonlinear associations with global LGI. Both the linear and nonlinear components of age are significant, suggesting a nonlinear relationship between age and LGI. Only the linear component of trauma exposure is significant, suggesting a linear relationship between trauma exposure and LGI.
+This model tests whether age and trauma exposure have significant linear and nonlinear associations with global LGI. Both the linear and nonlinear components of age are significant, suggesting a nonlinear relationship between age and LGI. Only the linear component of trauma exposure is significant, suggesting a linear relationship between trauma exposure and LGI. This model explains approximately 21.9% of the deviance.
 
 ```{r}
 #| label: lgi-age-trauma-1
@@ -3952,12 +3939,11 @@ model_lgi_age_trauma_1 <- gamm(
 )
 
 summary(model_lgi_age_trauma_1$gam)
-summary(model_lgi_age_trauma_1$lme)
 ```
 
 #### Model 2: Linear Interaction with Nonlinear Main Effects
 
-This model tests whether a linear interaction between age and trauma exposure is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The linear interaction was significant, suggesting that the association between trauma exposure and LGI varies with age. The linear components of both age and trauma exposure were significant, whereas neither nonlinear component was significant, suggesting insufficient evidence of additional nonlinearity.
+This model tests whether a linear interaction between age and trauma exposure is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The linear interaction was not significant, suggesting that the association between trauma exposure and LGI does not vary with age. The linear and nonlinear components of age were significant. The linear component of trauma exposure was significant but the nonlinear component was not significant. This model explains approximately 21.9% of the deviance.
 
 ```{r}
 #| label: lgi-age-trauma-2
@@ -3971,12 +3957,11 @@ model_lgi_age_trauma_2 <- gamm(
 )
 
 summary(model_lgi_age_trauma_2$gam)
-summary(model_lgi_age_trauma_2$lme)
 ```
 
 #### Model 3: Tensor Product Interaction with Nonlinear Main Effects
 
-This model tests whether a potentially nonlinear interaction between age and trauma exposure is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The tensor product interaction was not statistically significant, suggesting insufficient evidence of a more flexible interaction. The smooth effects of both age and trauma exposure were significant, with each having an edf of 1.000, suggesting approximately linear main effects.
+This model tests whether a potentially nonlinear interaction between age and trauma exposure is significantly associated with global LGI while allowing nonlinear main effects of both predictors. The tensor product interaction was not statistically significant, suggesting insufficient evidence of a more flexible interaction. The smooth effects of both age and trauma exposure were significant, with trauma having $EDF = 1.000$, suggesting an approximately linear main effects. This model explains approximately 21.9% of the deviance.
 
 ```{r}
 #| label: lgi-age-trauma-3
@@ -3990,11 +3975,10 @@ model_lgi_age_trauma_3 <- gamm(
 )
 
 summary(model_lgi_age_trauma_3$gam)
-summary(model_lgi_age_trauma_3$lme)
 ```
 
 #### Model 4: Linear Main Effects with Linear Interaction
-This model tests whether a linear interaction between age and trauma exposure is significantly associated with global LGI without allowing nonlinear effects. The linear interaction was significant, suggesting that the association between trauma exposure and LGI varies with age. Both age and trauma exposure were also significant predictors, with their effects depending on the value of the other predictor.
+This model tests whether a linear interaction between age and trauma exposure is significantly associated with global LGI without allowing nonlinear effects. The linear interaction was significant, suggesting that the association between trauma exposure and LGI varies with age. Both age and trauma exposure were also significant predictors, with their effects depending on the value of the other predictor. This model explains approximately 19.2% of the deviance.
 
 ```{r}
 #| label: lgi-age-trauma-4
@@ -4006,11 +3990,27 @@ model_lgi_age_trauma_4 <- gamm(
 )
 
 summary(model_lgi_age_trauma_4$gam)
-summary(model_lgi_age_trauma_4$lme)
+```
+
+#### Model 5: Linear Interaction with Nonlinear Age and Linear Trauma Effects
+
+This model tests whether age and trauma exposure are significantly associated with global LGI, allowing a nonlinear age effect and a linear trauma effect without an interaction. Both the linear ($\beta = -0.008401, SE = 0.001922, p < 0.001$) and nonlinear ($EDF = 4.98, F = 52.47, p < 0.001$) components of age were significant, supporting a nonlinear relationship between age and LGI. Trauma exposure was also significant, with greater trauma exposure associated with lower global LGI after accounting for age ($\beta = -0.014356, SE = 0.002612, p < 0.001$).
+
+```{r}
+#| label: lgi-age-trauma-5
+model_lgi_age_trauma_5 <- gamm(
+  lgi ~ age_c + trauma_c +
+    s(age_c, m = c(2, 0)),
+  random = list(bblid = ~ 1),
+  data = data_lgi_age_trauma,
+  method = "ML"
+)
+
+summary(model_lgi_age_trauma_5$gam)
 ```
 
 #### AIC
-All four models exhibited similar AIC values (ΔAIC < 2), indicating comparable model support. Models 2 and 4 had nearly identical AIC values and were preferred over the additive and tensor product interaction models. Both models supported a significant linear age × trauma interaction, while the nonlinear components in Model 2 were effectively penalized to zero. Model 4 was selected on the basis of parsimony, retaining linear effects of age and trauma exposure and their interaction without unnecessary nonlinear components.
+Model 5 exhibited the lowest AIC, with Model 1 showing marginally less support (ΔAIC = 2.00). Models 2 and 3 exhibited progressively higher AIC values (ΔAIC = 3.03 and 7.03, respectively), indicating reduced support for models incorporating age × trauma interactions. Model 4 exhibited substantially poorer fit (ΔAIC = 330.97), emphasizing the importance of accounting for nonlinear age effects. The nearly identical fit of Models 1 and 5, despite the additional smooth term for trauma exposure in Model 1, suggests that modeling trauma exposure nonlinearly provided little improvement. Model 5 was therefore selected on the basis of model fit and parsimony, retaining a nonlinear effect of age and a linear effect of trauma exposure without an interaction.
 
 ```{r}
 #| label: lgi-age-trauma-selection
@@ -4019,7 +4019,8 @@ aic_lgi_age_trauma <-
     model_lgi_age_trauma_1 = model_lgi_age_trauma_1,
     model_lgi_age_trauma_2 = model_lgi_age_trauma_2,
     model_lgi_age_trauma_3 = model_lgi_age_trauma_3,
-    model_lgi_age_trauma_4 = model_lgi_age_trauma_4
+    model_lgi_age_trauma_4 = model_lgi_age_trauma_4,
+    model_lgi_age_trauma_5 = model_lgi_age_trauma_5
   ) |>
   report_aic() |>
   kbl(
@@ -4035,7 +4036,7 @@ aic_lgi_age_trauma
 ```{r}
 #| label: lgi-age-trauma-final
 model_lgi_age_trauma_final <- gamm(
-  lgi ~ s(age) + s(trauma, k = 7),
+  lgi ~ s(age) + trauma,
   random = list(bblid = ~ 1),
   data = data_lgi_age_trauma,
   method = "REML"
@@ -4294,7 +4295,6 @@ model_lgi_ses_sex_1 <- gamm(
 )
 
 summary(model_lgi_ses_sex_1$gam)
-summary(model_lgi_ses_sex_1$lme)
 ```
 
 #### Model 2: Linear SES × Sex Interaction
@@ -4311,7 +4311,6 @@ model_lgi_ses_sex_2 <- gamm(
 )
 
 summary(model_lgi_ses_sex_2$gam)
-summary(model_lgi_ses_sex_2$lme)
 ```
 
 #### Model 3: Additive Linear and Nonlinear SES Effects with Sex Effect
@@ -4328,7 +4327,6 @@ model_lgi_ses_sex_3 <- gamm(
 )
 
 summary(model_lgi_ses_sex_3$gam)
-summary(model_lgi_ses_sex_3$lme)
 ```
 
 #### Model 4: Linear and Nonlinear Interactions with Nonlinear SES Effect
@@ -4347,7 +4345,6 @@ model_lgi_ses_sex_4 <- gamm(
 )
 
 summary(model_lgi_ses_sex_4$gam)
-summary(model_lgi_ses_sex_4$lme)
 ```
 
 #### Model 5: Sex-Specific Nonlinear SES Effects
@@ -4364,7 +4361,6 @@ model_lgi_ses_sex_5 <- gamm(
 )
 
 summary(model_lgi_ses_sex_5$gam)
-summary(model_lgi_ses_sex_5$lme)
 ```
 
 #### Model 6: Additive Nonlinear SES Effect and Sex Effect
@@ -4381,7 +4377,6 @@ model_lgi_ses_sex_6 <- gamm(
 )
 
 summary(model_lgi_ses_sex_6$gam)
-summary(model_lgi_ses_sex_6$lme)
 ```
 
 #### AIC
@@ -4589,7 +4584,6 @@ model_lgi_ses_trauma_1 <- gamm(
 )
 
 summary(model_lgi_ses_trauma_1$gam)
-summary(model_lgi_ses_trauma_1$lme)
 ```
 
 #### Model 2: Additive Linear and Nonlinear SES and Trauma Effects
@@ -4609,7 +4603,6 @@ model_lgi_ses_trauma_2 <- gamm(
 )
 
 summary(model_lgi_ses_trauma_2$gam)
-summary(model_lgi_ses_trauma_2$lme)
 ```
 
 #### Model 3: Linear SES × Trauma Interaction with Nonlinear Main Effects
@@ -4628,7 +4621,6 @@ model_lgi_ses_trauma_3 <- gamm(
 )
 
 summary(model_lgi_ses_trauma_3$gam)
-summary(model_lgi_ses_trauma_3$lme)
 ```
 
 #### Model 4: Tensor Product Interaction with Nonlinear Main Effects
@@ -4647,7 +4639,6 @@ model_lgi_ses_trauma_4 <- gamm(
 )
 
 summary(model_lgi_ses_trauma_4$gam)
-summary(model_lgi_ses_trauma_4$lme)
 ```
 
 #### AIC
@@ -4921,7 +4912,6 @@ model_lgi_sex_trauma_1 <- gamm(
 )
 
 summary(model_lgi_sex_trauma_1$gam)
-summary(model_lgi_sex_trauma_1$lme)
 ```
 
 #### Model 2: Additive Linear and Nonlinear Trauma Effects with Sex Effect
@@ -4938,7 +4928,6 @@ model_lgi_sex_trauma_2 <- gamm(
 )
 
 summary(model_lgi_sex_trauma_2$gam)
-summary(model_lgi_sex_trauma_2$lme)
 ```
 
 #### Model 3: Linear Sex × Trauma Interaction with Nonlinear Trauma Effect
@@ -4955,7 +4944,6 @@ model_lgi_sex_trauma_3 <- gamm(
 )
 
 summary(model_lgi_sex_trauma_3$gam)
-summary(model_lgi_sex_trauma_3$lme)
 ```
 
 #### Model 4: Linear and Nonlinear Sex × Trauma Interactions with Nonlinear Trauma Effect
@@ -4974,7 +4962,6 @@ model_lgi_sex_trauma_4 <- gamm(
 )
 
 summary(model_lgi_sex_trauma_4$gam)
-summary(model_lgi_sex_trauma_4$lme)
 ```
 
 #### Model 5: Linear Sex × Trauma Interaction
@@ -4991,7 +4978,6 @@ model_lgi_sex_trauma_5 <- gamm(
 )
 
 summary(model_lgi_sex_trauma_5$gam)
-summary(model_lgi_sex_trauma_5$lme)
 ```
 
 #### AIC
