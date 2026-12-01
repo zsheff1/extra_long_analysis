@@ -817,6 +817,11 @@ data_lgi_volume_global <-
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
+  left_join(
+    dx,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
   drop_na(bblid, scanid, lgi, volume, age, sex) |>
   mutate(
     across(
@@ -829,7 +834,7 @@ data_lgi_volume_global <-
       }
     )
   ) |>
-  select(bblid, scanid, lgi, volume)
+  select(bblid, scanid, lgi, volume, dx_3)
 
 test_lgi_volume_global <- lme(
   lgi ~ volume,
@@ -852,18 +857,25 @@ predictions_lgi_volume_global <-
 
 plot_lgi_volume_global <-
   ggplot(mapping = aes(x = volume, y = lgi)) +
-  geom_point(data = data_lgi_volume_global, alpha = 0.25, size = 1) +
+  geom_point(
+    data = data_lgi_volume_global,
+    mapping = aes(color = dx_3),
+    alpha = 0.5,
+    size = 1
+  ) +
   geom_ribbon(
     data = predictions_lgi_volume_global,
     mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5
+    alpha = 0.25
   ) +
   geom_line(data = predictions_lgi_volume_global, linewidth = 0.75) +
+  color_scale_dx_3 +
   labs(
     title = "Correlation of Global LGI and Brain Volume",
     subtitle = report_lme(test = test_lgi_volume_global, term = "volume"),
     x = "Brain Volume",
-    y = "Global LGI"
+    y = "Global LGI",
+    color = "Dx"
   ) +
   theme_linedraw()
 

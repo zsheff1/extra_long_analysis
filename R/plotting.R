@@ -14,6 +14,10 @@ colors_dx <- c("FALSE" = my_green, "TRUE" = my_red)
 color_scale_dx <- scale_color_manual(values = colors_dx)
 fill_scale_dx <- scale_fill_manual(values = colors_dx)
 
+colors_dx_3 <- c("TD" = my_green, "PS" = my_red, "OP" = my_yellow)
+color_scale_dx_3 <- scale_color_manual(values = colors_dx_3)
+fill_scale_dx_3 <- scale_fill_manual(values = colors_dx_3)
+
 colors_group <- c(
   "g1v1" = my_red, "g1v3" = my_orange, "g3v1" = my_purple, "g3v3" = my_green
 )
