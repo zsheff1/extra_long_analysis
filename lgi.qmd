@@ -480,9 +480,16 @@ clean_subsample <-
 
 ::: {.content-visible when-profile="scratch"}
 
-## Sensitivity Analysis in White Participants
+## Sensitivity Analysis by Race
 
 ```{r}
+black_participants <-
+  demo |>
+  filter(race == "Black") |>
+  select(bblid) |>
+  distinct() |>
+  arrange(bblid)
+
 white_participants <-
   demo |>
   filter(race == "White") |>
@@ -595,26 +602,23 @@ plot_inter_timepoint
 
 ```{r}
 #| label: demos-table
+demo_full <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  demo_summarize() |>
+  rename(Overall = Value)
+
+demo_subsample <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  semi_join(clean_subsample, by = join_by(bblid, scanid)) |>
+  demo_summarize() |>
+  rename(`Clean Subsample` = Value)
+
 demo_table <-
   inner_join(
-    demo |>
-      left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
-      demo_summarize() |>
-      rename(Overall = Value),
-    demo |>
-      left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
-      semi_join(white_participants, by = join_by(bblid)) |>
-      demo_summarize() |>
-      rename(`White Participants` = Value),
-    by = join_by(Characteristic),
-    relationship = "one-to-one"
-  ) |>
-  inner_join(
-    demo |>
-      left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
-      semi_join(clean_subsample, by = join_by(bblid, scanid)) |>
-      demo_summarize() |>
-      rename(`Clean Subsample` = Value),
+    demo_full,
+    demo_subsample,
     by = join_by(Characteristic),
     relationship = "one-to-one"
   )
