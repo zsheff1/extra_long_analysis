@@ -27,6 +27,7 @@ library(lubridate)
 library(ggeffects)
 library(furrr)
 library(emmeans)
+library(withr)
 
 # Source
 source("R/mapping.R")
@@ -491,6 +492,104 @@ white_participants <-
 ```
 
 :::
+
+## Cleveland
+
+```{r}
+color_seed <- 19104
+
+data_cleveland <-
+  demo |>
+  mutate(
+    n = n(),
+    age_min = min(age),
+    age_mean = mean(age),
+    age_max = max(age),
+    .by = bblid
+  ) |>
+  mutate(
+    y = dense_rank(pick(age_min, age_mean, bblid)),
+    color_id = with_seed(color_seed, sample.int(n_distinct(y)))[y]
+  ) |>
+  select(age, age_min, age_max, y, color_id)
+
+plot_cleveland <-
+  ggplot(data = data_cleveland) +
+  geom_segment(
+    mapping = aes(
+      x = age_min,
+      xend = age_max,
+      y = y,
+      yend = y,
+      color = color_id
+    )
+  ) +
+  geom_point(mapping = aes(x = age, y = y, color = color_id)) +
+  scale_color_viridis_c() +
+  labs(x = "Age", y = NULL) +
+  theme_linedraw() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank(),
+    legend.position = "none"
+  )
+
+plot_cleveland
+```
+
+## Timepoints
+
+```{r}
+plot_timepoints_1 <-
+  ggplot(
+    data = demo |>
+      mutate(time_point = dense_rank(scanid), .by = bblid),
+    mapping = aes(x = time_point)
+  ) +
+  geom_histogram(binwidth = 1, boundary = 0.5) +
+  labs(
+    title = "Does this Participant have Timepoint n?",
+    x = "Time Point",
+    y = "Count"
+  ) +
+  theme_linedraw()
+
+plot_timepoints_2 <-
+  ggplot(
+    data = demo |>
+      summarize(time_point = n(), .by = bblid),
+    mapping = aes(x = time_point)
+  ) +
+  geom_histogram(binwidth = 1, boundary = 0.5) +
+  labs(
+    title = "How Many Timepoints does this Participant have?",
+    x = "Time Point",
+    y = "Count"
+  ) +
+  theme_linedraw()
+
+plot_inter_timepoint <-
+  ggplot(
+    data = demo |>
+      arrange(bblid, age) |>
+      mutate(age_diff = age - lag(age), .by = bblid) |>
+      filter(!is.na(age_diff)),
+    mapping = aes(x = age_diff)
+  ) +
+  geom_density() +
+  labs(
+    title = "Distribution of Inter-Timepoint Periods",
+    x = "Inter-Timepoint Period",
+    y = "Density"
+  ) +
+  theme_linedraw()
+
+plot_timepoints_1
+plot_timepoints_2
+plot_inter_timepoint
+```
 
 ## Demographics
 
