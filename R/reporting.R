@@ -84,20 +84,21 @@ report_lme <- function(test, term) {
   )
 }
 
-demo_summarize <- function(raw) {
+demo_summarize <- function(raw, group) {
   raw |>
     dplyr::mutate(
       race = forcats::fct_other(race, keep = c("White", "Black"))
     ) |>
     dplyr::summarize(
-      n = dplyr::n(),
+      n_sub = dplyr::n_distinct(bblid),
+      n_ses = dplyr::n_distinct(scanid),
       age_mean = mean(age, na.rm = TRUE),
       age_sd = sd(age, na.rm = TRUE),
       male_n = sum(sex == "Male"),
       female_n = sum(sex == "Female"),
-      dx_td_n = sum(dx == "TD", na.rm = TRUE),
-      dx_ps_n = sum(dx == "PS", na.rm = TRUE),
-      dx_op_n = sum(dx == "OP", na.rm = TRUE),
+      dx_td_n = sum(dx_3 == "TD", na.rm = TRUE),
+      dx_ps_n = sum(dx_3 == "PS", na.rm = TRUE),
+      dx_op_n = sum(dx_3 == "OP", na.rm = TRUE),
       trauma_mean = mean(trauma, na.rm = TRUE),
       trauma_sd = sd(trauma, na.rm = TRUE),
       ses_mean = mean(ses, na.rm = TRUE),
@@ -107,25 +108,27 @@ demo_summarize <- function(raw) {
       race_o_n = sum(race == "Other", na.rm = TRUE),
     ) |>
     dplyr::mutate(
+      participants = as.character(n_sub),
+      sessions = as.character(n_ses),
       age = sprintf("%.2f (%.2f)", age_mean, age_sd),
-      male = sprintf("%d (%.2f%%)", male_n, (male_n * 100 / n)),
-      female = sprintf("%d (%.2f%%)", female_n, (female_n * 100 / n)),
-      TD = sprintf("%d (%.2f%%)", dx_td_n, (dx_td_n * 100 / n)),
-      PS = sprintf("%d (%.2f%%)", dx_ps_n, (dx_ps_n * 100 / n)),
-      OP = sprintf("%d (%.2f%%)", dx_op_n, (dx_op_n * 100 / n)),
+      male = sprintf("%d (%.2f%%)", male_n, (male_n * 100 / n_ses)),
+      female = sprintf("%d (%.2f%%)", female_n, (female_n * 100 / n_ses)),
+      TD = sprintf("%d (%.2f%%)", dx_td_n, (dx_td_n * 100 / n_ses)),
+      PS = sprintf("%d (%.2f%%)", dx_ps_n, (dx_ps_n * 100 / n_ses)),
+      OP = sprintf("%d (%.2f%%)", dx_op_n, (dx_op_n * 100 / n_ses)),
       trauma = sprintf("%.2f (%.2f)", trauma_mean, trauma_sd),
       ses = sprintf("%.2f (%.2f)", ses_mean, ses_sd),
-      White = sprintf("%d (%.2f%%)", race_w_n, (race_w_n * 100 / n)),
-      Black = sprintf("%d (%.2f%%)", race_b_n, (race_b_n * 100 / n)),
-      Other = sprintf("%d (%.2f%%)", race_o_n, (race_o_n * 100 / n))
+      White = sprintf("%d (%.2f%%)", race_w_n, (race_w_n * 100 / n_ses)),
+      Black = sprintf("%d (%.2f%%)", race_b_n, (race_b_n * 100 / n_ses)),
+      Other = sprintf("%d (%.2f%%)", race_o_n, (race_o_n * 100 / n_ses))
     ) |>
-    dplyr::mutate(n = as.character(n)) |>
     dplyr::select(
-      n, age, male, female, TD, PS, OP, trauma, ses, White, Black, Other
+      age, participants, sessions, male, female, TD, PS, OP, trauma, ses, White,
+      Black, Other
     ) |>
     tidyr::pivot_longer(
       cols = tidyselect::everything(),
-      names_to = "Characteristic",
-      values_to = "Value"
+      names_to = "char",
+      values_to = group
     )
 }

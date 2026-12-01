@@ -446,7 +446,7 @@ goassess_category <-
 
 # Sample Description
 
-The following analyses use the GO1 imaging sample.
+The following analyses use the ExtraLong imaging sample.
 
 ## Subsample
 
@@ -605,36 +605,36 @@ plot_inter_timepoint
 demo_full <-
   demo |>
   left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
-  demo_summarize() |>
-  rename(Overall = Value)
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  demo_summarize(group = "Overall")
 
 demo_subsample <-
   demo |>
   left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
   semi_join(clean_subsample, by = join_by(bblid, scanid)) |>
-  demo_summarize() |>
-  rename(`Clean Subsample` = Value)
+  demo_summarize(group = "Clean Subsample")
 
 demo_table <-
   inner_join(
     demo_full,
     demo_subsample,
-    by = join_by(Characteristic),
+    by = join_by(char),
     relationship = "one-to-one"
   )
 
 demo_kable <- demo_table |>
   kbl(
-    col.names = str_replace(names(demo_table), "Characteristic", ""),
+    col.names = str_replace(names(demo_table), "char", ""),
     align = "lccc",
-    caption = "GO1 Imaging Sample Demographics",
+    caption = "ExtraLong Imaging Sample Demographics",
   )
 
 row_hierarchy <- demo_table |>
   mutate(
     Category = c(
-      "n",
       "age",
+      "n", "n",
       "sex", "sex",
       "dx", "dx", "dx",
       "env", "env",
@@ -712,6 +712,82 @@ plot_lgi_vol_tertile <-
   theme(legend.position = "bottom")
 
 plot_lgi_vol_tertile
+```
+
+```{r}
+#| label: demos-table-tertile
+data_demo_tertile <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  left_join(lgi_vol_tertile_groups, by = join_by(bblid, scanid), relationship = "one-to-one")
+
+demo_g1v1 <- demo_summarize(
+  raw = data_demo_tertile |>
+    filter(group == "g1v1"),
+  group = "g1v1"
+)
+
+demo_g1v3 <- demo_summarize(
+  raw = data_demo_tertile |>
+    filter(group == "g1v3"),
+  group = "g1v3"
+)
+
+demo_g3v1 <- demo_summarize(
+  raw = data_demo_tertile |>
+    filter(group == "g3v1"),
+  group = "g3v1"
+)
+
+demo_g3v3 <- demo_summarize(
+  raw = data_demo_tertile |>
+    filter(group == "g3v3"),
+  group = "g3v3"
+)
+
+demo_table_tertile <-
+  demo_g1v1 |>
+  inner_join(demo_g1v3, by = join_by(char), relationship = "one-to-one") |>
+  inner_join(demo_g3v1, by = join_by(char), relationship = "one-to-one") |>
+  inner_join(demo_g3v3, by = join_by(char), relationship = "one-to-one")
+
+demo_kable_tertile <- demo_table_tertile |>
+  kbl(
+    col.names = str_replace(names(demo_table_tertile), "char", ""),
+    align = "lcccc",
+    caption = "Gyrification-Volume Tertile Groups Demographics",
+  )
+
+row_hierarchy_tertile <- demo_table_tertile |>
+  mutate(
+    Category = c(
+      "age",
+      "n", "n",
+      "sex", "sex",
+      "dx", "dx", "dx",
+      "env", "env",
+      "race", "race", "race"
+    ),
+    row_number = row_number()
+  ) |>
+  summarise(
+    start = min(row_number),
+    end = max(row_number),
+    .by = Category
+  ) |>
+  filter(start != end)
+
+for (i in seq_len(nrow(row_hierarchy_tertile))) {
+  demo_kable_tertile <- demo_kable_tertile |>
+    group_rows(
+      group = row_hierarchy_tertile$Category[i],
+      start_row = row_hierarchy_tertile$start[i],
+      end_row = row_hierarchy_tertile$end[i]
+    )
+}
+
+demo_kable_tertile
 ```
 
 # Local Gyrification Index
