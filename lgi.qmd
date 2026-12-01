@@ -1938,6 +1938,319 @@ plot_lgi_goa_beh <-
 plot_lgi_goa_beh
 ```
 
+#### Sensitivity in White Participants
+
+```{r}
+#| label: lgi-goa-dis-white
+#| test: {method: t-test, variable: lgi, group across: smry_*}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: global
+data_lgi_goa_dis_white <-
+  demo |>
+  semi_join(white_participants, by = join_by(bblid)) |>
+  inner_join(
+    global_lgi,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  slice_min(scanid, n = 1, by = bblid) |>
+  inner_join(
+    goassess_disorder,
+    by = join_by(bblid),
+    relationship = "one-to-many"
+  ) |>
+  filter(category == "beh") |>
+  drop_na(bblid, scanid, lgi, disorder, status, age, sex) |>
+  mutate(
+    lgi = gam(lgi ~ s(age) + sex) |>
+      residuals() |>
+      scale() |>
+      as.numeric(),
+    .by = disorder
+  ) |>
+  select(bblid, scanid, lgi, disorder, status)
+
+test_lgi_goa_dis_white <-
+  data_lgi_goa_dis_white |>
+  summarize(
+    n_true = sum(status),
+    n_false = sum(!status),
+    t.test(lgi ~ status) |>
+      tidy() |>
+      clean_names(),
+    cohens_d = cohens_d(lgi ~ status)$Cohens_d,
+    .by = disorder
+  ) |>
+  mutate(
+    mean_difference = estimate,
+    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
+    t = statistic,
+    p = p_value,
+    p_fdr = p.adjust(p, method = "fdr"),
+    significance = case_when(
+      p_fdr < 0.001 ~ "***",
+      p_fdr < 0.01 ~ "**",
+      p_fdr < 0.05 ~ "*",
+      TRUE ~ ""
+    )
+  ) |>
+  select(
+    disorder,
+    n_true,
+    n_false,
+    mean_difference,
+    ci,
+    cohens_d,
+    t,
+    p,
+    p_fdr,
+    significance
+  )
+
+summary_lgi_goa_dis_white <-
+  data_lgi_goa_dis_white |>
+  summarize(
+    n = n(),
+    fit = mean(lgi),
+    se = sd(lgi) / sqrt(n),
+    lower = fit - qt(0.975, df = n - 1) * se,
+    upper = fit + qt(0.975, df = n - 1) * se,
+    .by = c(disorder, status)
+  )
+
+labeller_lgi_goa_dis_white <-
+  test_lgi_goa_dis_white |>
+  mutate(label = str_trim(str_c(disorder, significance, sep = " "))) |>
+  select(disorder, label) |>
+  deframe() |>
+  as_labeller()
+
+results_lgi_goa_beh_white <-
+  test_lgi_goa_dis_white |>
+  arrange(disorder) |>
+  kbl(
+    col.names = c(
+      "Disorder", "n True", "n False", "Mean Difference", "95% CI", "Cohen's d",
+      "t", "p", "pFDR", ""
+    ),
+    align = "lrrrrrrrrl",
+    digits = c(NA, 0, 0, 3, NA, 3, 3, 5, 5, NA)
+  )
+
+results_lgi_goa_beh_white
+
+plot_lgi_goa_beh_white <-
+  ggplot() +
+  geom_jitter(
+    data = data_lgi_goa_dis_white,
+    mapping = aes(
+      x = as.numeric(status), y = lgi, color = status, fill = status
+    ),
+    alpha = 0.25,
+    size = 0.25
+  ) +
+  geom_rect(
+    data = summary_lgi_goa_dis_white,
+    mapping = aes(
+      xmin = status - 0.4,
+      xmax = status + 0.4,
+      ymin = lower,
+      ymax = upper,
+      fill = status
+    ),
+    alpha = 0.5,
+    color = NA
+  ) +
+  geom_segment(
+    data = summary_lgi_goa_dis_white,
+    mapping = aes(
+      x = status - 0.4,
+      xend = status + 0.4,
+      y = fit,
+      yend = fit,
+      color = status
+    ),
+    linewidth = 0.75
+  ) +
+  facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis_white) +
+  color_scale_dx +
+  fill_scale_dx +
+  labs(
+    title = "Differences in Global LGI across Behavior Disorders",
+    y = "Global LGI",
+    color = "Status",
+    fill = "Status"
+  ) +
+  theme_linedraw() +
+  theme(
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    axis.title.x = element_blank(),
+    legend.position = "bottom",
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank()
+  )
+
+plot_lgi_goa_beh_white
+```
+
+
+#### Sensitivity in Black Participants
+
+```{r}
+#| label: lgi-goa-dis-black
+#| test: {method: t-test, variable: lgi, group across: smry_*}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: global
+data_lgi_goa_dis_black <-
+  demo |>
+  semi_join(black_participants, by = join_by(bblid)) |>
+  inner_join(
+    global_lgi,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  slice_min(scanid, n = 1, by = bblid) |>
+  inner_join(
+    goassess_disorder,
+    by = join_by(bblid),
+    relationship = "one-to-many"
+  ) |>
+  filter(category == "beh") |>
+  drop_na(bblid, scanid, lgi, disorder, status, age, sex) |>
+  mutate(
+    lgi = gam(lgi ~ s(age) + sex) |>
+      residuals() |>
+      scale() |>
+      as.numeric(),
+    .by = disorder
+  ) |>
+  select(bblid, scanid, lgi, disorder, status)
+
+test_lgi_goa_dis_black <-
+  data_lgi_goa_dis_black |>
+  summarize(
+    n_true = sum(status),
+    n_false = sum(!status),
+    t.test(lgi ~ status) |>
+      tidy() |>
+      clean_names(),
+    cohens_d = cohens_d(lgi ~ status)$Cohens_d,
+    .by = disorder
+  ) |>
+  mutate(
+    mean_difference = estimate,
+    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
+    t = statistic,
+    p = p_value,
+    p_fdr = p.adjust(p, method = "fdr"),
+    significance = case_when(
+      p_fdr < 0.001 ~ "***",
+      p_fdr < 0.01 ~ "**",
+      p_fdr < 0.05 ~ "*",
+      TRUE ~ ""
+    )
+  ) |>
+  select(
+    disorder,
+    n_true,
+    n_false,
+    mean_difference,
+    ci,
+    cohens_d,
+    t,
+    p,
+    p_fdr,
+    significance
+  )
+
+summary_lgi_goa_dis_black <-
+  data_lgi_goa_dis_black |>
+  summarize(
+    n = n(),
+    fit = mean(lgi),
+    se = sd(lgi) / sqrt(n),
+    lower = fit - qt(0.975, df = n - 1) * se,
+    upper = fit + qt(0.975, df = n - 1) * se,
+    .by = c(disorder, status)
+  )
+
+labeller_lgi_goa_dis_black <-
+  test_lgi_goa_dis_black |>
+  mutate(label = str_trim(str_c(disorder, significance, sep = " "))) |>
+  select(disorder, label) |>
+  deframe() |>
+  as_labeller()
+
+results_lgi_goa_beh_black <-
+  test_lgi_goa_dis_black |>
+  arrange(disorder) |>
+  kbl(
+    col.names = c(
+      "Disorder", "n True", "n False", "Mean Difference", "95% CI", "Cohen's d",
+      "t", "p", "pFDR", ""
+    ),
+    align = "lrrrrrrrrl",
+    digits = c(NA, 0, 0, 3, NA, 3, 3, 5, 5, NA)
+  )
+
+results_lgi_goa_beh_black
+
+plot_lgi_goa_beh_black <-
+  ggplot() +
+  geom_jitter(
+    data = data_lgi_goa_dis_black,
+    mapping = aes(
+      x = as.numeric(status), y = lgi, color = status, fill = status
+    ),
+    alpha = 0.25,
+    size = 0.25
+  ) +
+  geom_rect(
+    data = summary_lgi_goa_dis_black,
+    mapping = aes(
+      xmin = status - 0.4,
+      xmax = status + 0.4,
+      ymin = lower,
+      ymax = upper,
+      fill = status
+    ),
+    alpha = 0.5,
+    color = NA
+  ) +
+  geom_segment(
+    data = summary_lgi_goa_dis_black,
+    mapping = aes(
+      x = status - 0.4,
+      xend = status + 0.4,
+      y = fit,
+      yend = fit,
+      color = status
+    ),
+    linewidth = 0.75
+  ) +
+  facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis_black) +
+  color_scale_dx +
+  fill_scale_dx +
+  labs(
+    title = "Differences in Global LGI across Behavior Disorders",
+    y = "Global LGI",
+    color = "Status",
+    fill = "Status"
+  ) +
+  theme_linedraw() +
+  theme(
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    axis.title.x = element_blank(),
+    legend.position = "bottom",
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank()
+  )
+
+plot_lgi_goa_beh_black
+```
+
 ### Eating Disorders
 
 ```{r}
