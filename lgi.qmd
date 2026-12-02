@@ -28,6 +28,7 @@ library(ggeffects)
 library(furrr)
 library(emmeans)
 library(withr)
+library(performance)
 
 # Source
 source("R/mapping.R")
@@ -1760,8 +1761,8 @@ plot_lgi_goa_cat <-
     linewidth = 0.5
   ) +
   facet_wrap(~ category, labeller = labels_lgi_goa_cat) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across GOASSESS Categories",
     y = "Global LGI",
@@ -1927,8 +1928,8 @@ plot_lgi_goa_anx <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Anxiety Disorders",
     y = "Global LGI",
@@ -2005,8 +2006,8 @@ plot_lgi_goa_beh <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Behavior Disorders",
     y = "Global LGI",
@@ -2161,8 +2162,8 @@ plot_lgi_goa_beh_white <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis_white) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Behavior Disorders",
     y = "Global LGI",
@@ -2318,8 +2319,8 @@ plot_lgi_goa_beh_black <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis_black) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Behavior Disorders",
     y = "Global LGI",
@@ -2396,8 +2397,8 @@ plot_lgi_goa_eat <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Eating Disorders",
     y = "Global LGI",
@@ -2474,8 +2475,8 @@ plot_lgi_goa_mood <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Mood Disorders",
     y = "Global LGI",
@@ -2552,8 +2553,8 @@ plot_lgi_goa_psy <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx +
-  fill_scale_dx +
+  color_scale_dx_2 +
+  fill_scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Psychosis Symptoms",
     y = "Global LGI",
@@ -3439,6 +3440,112 @@ plot_lgi_age <-
   theme(legend.position = "none")
 
 plot_lgi_age
+```
+
+## Global LGI ~ Dx {#main-dx}
+
+Global LGI differed significantly between diagnosic groups ($F(3, 1359) = 7.6876$, $p < 0.001$), with PSY exhibiting lower global LGI than TD ($\beta = -0.24367$, $SE = 0.05274$, $p < 0.001$). This model's fixed effects (diagnostic group) explained 0.1% of variance in global LGI (marginal $R^2 = 0.001$). The final model was `lgi ~ dx`, with a participant-level random intercept.
+
+::: {.content-visible when-profile="scratch"}
+
+### Sample
+
+```{r}
+#| label: lgi-dx-data
+data_lgi_dx <-
+  inner_join(
+    dx,
+    global_lgi,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  rename(dx = dx_4) |>
+  select(bblid, scanid, lgi, dx) |>
+  drop_na() |>
+  mutate(lgi = lgi |> scale() |> as.numeric())
+```
+
+### Check Model
+
+```{r}
+#| label: lgi-dx-final
+model_lgi_dx_final <- lme(
+  lgi ~ dx,
+  random = ~ 1 | bblid,
+  data = data_lgi_dx,
+  method = "REML"
+)
+
+plot(model_lgi_dx_final)
+qqnorm(model_lgi_dx_final)
+```
+
+### Results
+
+:::
+
+```{r}
+#| label: lgi-dx-results
+summary(model_lgi_dx_final)
+anova(model_lgi_dx_final)
+r2_nakagawa(model_lgi_dx_final)
+
+prediction_lgi_dx <-
+  predict_response(model_lgi_dx_final, terms = "dx") |>
+  as_tibble() |>
+  transmute(
+    dx = x,
+    lgi = predicted,
+    lower = as.numeric(conf.low),
+    upper = as.numeric(conf.high)
+  )
+
+plot_lgi_dx <-
+  ggplot(mapping = aes(x = as.numeric(dx), y = lgi, color = dx, fill = dx)) +
+  geom_jitter(data = data_lgi_dx, alpha = 0.25, size = 1) +
+  geom_rect(
+    data = prediction_lgi_dx,
+    mapping = aes(
+      xmin = as.numeric(dx) - 0.4,
+      xmax = as.numeric(dx) + 0.4,
+      ymin = lower,
+      ymax = upper,
+      fill = dx
+    ),
+    inherit.aes = FALSE,
+    alpha = 0.5,
+    color = NA
+  ) +
+  geom_segment(
+    data = prediction_lgi_dx,
+    mapping = aes(
+      x = as.numeric(dx) - 0.4,
+      xend = as.numeric(dx) + 0.4,
+      y = lgi,
+      yend = lgi,
+      color = dx
+    ),
+    inherit.aes = FALSE,
+    linewidth = 0.75
+  ) +
+  color_scale_dx_4 +
+  fill_scale_dx_4 +
+  labs(
+    title = "Differences in Global LGI between Diagnostic Groups",
+    x = "Diagnostic Groups",
+    y = "LGI (global)"
+  ) +
+  theme_linedraw() +
+  theme(
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    axis.title.x = element_blank(),
+    legend.position = "bottom",
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank()
+  )
+
+plot_lgi_dx
 ```
 
 ## Global LGI ~ SES {#main-ses}
