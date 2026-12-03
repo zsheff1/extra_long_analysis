@@ -454,7 +454,7 @@ The following analyses use the ExtraLong imaging sample.
 The "Clean Subsample" consists of people where LGI data is available, who did not endorse any trauma exposures, who reported their race as "White", who are Typically Developing according to `Dxpmrv7`. Within each sex, the 25 eligible individuals with brain parenchymal volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the full sample were selected.
 
 ```{r}
-#| label: subsample
+#| label: subsample-clean
 clean_subsample <-
   demo |>
   full_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
@@ -484,6 +484,7 @@ clean_subsample <-
 ## Sensitivity Analysis by Race
 
 ```{r}
+#| label: subsample-race
 black_participants <-
   demo |>
   filter(race == "Black") |>
@@ -504,6 +505,8 @@ white_participants <-
 ## Cleveland
 
 ```{r}
+#| label: cleveland-plot
+#| fig-height: 10
 color_seed <- 19104
 
 data_cleveland <-
@@ -530,9 +533,14 @@ plot_cleveland <-
       y = y,
       yend = y,
       color = color_id
-    )
+    ),
+    linewidth = 0.2
   ) +
-  geom_point(mapping = aes(x = age, y = y, color = color_id)) +
+  geom_point(
+    mapping = aes(x = age, y = y, color = color_id),
+    size = 0.4,
+    alpha = 0.6
+  ) +
   scale_color_viridis_c() +
   labs(x = "Age", y = NULL) +
   theme_linedraw() +
@@ -550,6 +558,7 @@ plot_cleveland
 ## Timepoints
 
 ```{r}
+#| label: timepoints
 plot_timepoints_1 <-
   ggplot(
     data = demo |>
