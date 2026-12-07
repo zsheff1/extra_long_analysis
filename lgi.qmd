@@ -1494,7 +1494,7 @@ General psychopathology, and ADHD showed a significant negative correlation with
 
 ```{r}
 #| label: clinical-factors-raw
-#| test: {method: correlation, variables: [lgi, [general p, adhd, depression, mania, psychosis positive, psychosis negative]]}
+#| test: {method: lme, dv: [general p, adhd, depression, mania, psychosis positive, psychosis negative], iv: lgi, random: bblid}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
 data_lgi_clinical <-
@@ -2605,7 +2605,7 @@ Global LGI is significantly positvely associated with CNB accuracy in all domain
 
 ```{r}
 #| label: lgi-cnb-full
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
+#| test: {method: lme, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi, random: bblid}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
 #| scale: global
@@ -4112,14 +4112,14 @@ aic_lgi_age
 
 ```{r}
 #| label: lgi-age-final
-model_lgi_age_final <- gamm(
+model_lgi_age <- gamm(
   lgi ~ s(age),
   random = list(bblid = ~ 1),
   data = data_lgi_age,
   method = "REML"
 )
 
-gam.check(model_lgi_age_final$gam)
+gam.check(model_lgi_age$gam)
 ```
 
 ### Results
@@ -4128,11 +4128,11 @@ gam.check(model_lgi_age_final$gam)
 
 ```{r}
 #| label: lgi-age-results
-summary(model_lgi_age_final$gam)
-summary(model_lgi_age_final$lme)
+summary(model_lgi_age$gam)
+summary(model_lgi_age$lme)
 
 prediction_lgi_age <-
-  predict_response(model_lgi_age_final, terms = "age [n=250]") |>
+  predict_response(model_lgi_age, terms = "age [n=250]") |>
   as_tibble() |>
   transmute(
     age = x,
@@ -4189,15 +4189,15 @@ data_lgi_dx <-
 
 ```{r}
 #| label: lgi-dx-final
-model_lgi_dx_final <- lme(
+model_lgi_dx <- lme(
   lgi ~ dx,
   random = ~ 1 | bblid,
   data = data_lgi_dx,
   method = "REML"
 )
 
-plot(model_lgi_dx_final)
-qqnorm(model_lgi_dx_final)
+plot(model_lgi_dx)
+qqnorm(model_lgi_dx)
 ```
 
 ### Results
@@ -4206,12 +4206,12 @@ qqnorm(model_lgi_dx_final)
 
 ```{r}
 #| label: lgi-dx-results
-summary(model_lgi_dx_final)
-anova(model_lgi_dx_final)
-r2_nakagawa(model_lgi_dx_final)
+summary(model_lgi_dx)
+anova(model_lgi_dx)
+r2_nakagawa(model_lgi_dx)
 
 prediction_lgi_dx <-
-  predict_response(model_lgi_dx_final, terms = "dx") |>
+  predict_response(model_lgi_dx, terms = "dx") |>
   as_tibble() |>
   transmute(
     dx = x,
@@ -4350,14 +4350,14 @@ aic_lgi_ses
 
 ```{r}
 #| label: lgi-ses-final
-model_lgi_ses_final <- gamm(
+model_lgi_ses <- gamm(
   lgi ~ ses,
   random = list(bblid = ~ 1),
   data = data_lgi_ses,
   method = "REML"
 )
 
-gam.check(model_lgi_ses_final$gam)
+gam.check(model_lgi_ses$gam)
 ```
 
 ### Results
@@ -4366,11 +4366,11 @@ gam.check(model_lgi_ses_final$gam)
 
 ```{r}
 #| label: lgi-ses-results
-summary(model_lgi_ses_final$gam)
-summary(model_lgi_ses_final$lme)
+summary(model_lgi_ses$gam)
+summary(model_lgi_ses$lme)
 
 prediction_lgi_ses <-
-  predict_response(model_lgi_ses_final, terms = "ses [n=250]") |>
+  predict_response(model_lgi_ses, terms = "ses [n=250]") |>
   as_tibble() |>
   transmute(
     ses = x,
@@ -4425,14 +4425,14 @@ data_lgi_sex <-
 
 ```{r}
 #| label: lgi-sex-final
-model_lgi_sex_final <- gamm(
+model_lgi_sex <- gamm(
   lgi ~ sex,
   random = list(bblid = ~ 1),
   data = data_lgi_sex,
   method = "REML"
 )
 
-gam.check(model_lgi_sex_final$gam)
+gam.check(model_lgi_sex$gam)
 ```
 
 ### Results
@@ -4441,11 +4441,11 @@ gam.check(model_lgi_sex_final$gam)
 
 ```{r}
 #| label: lgi-sex-results
-summary(model_lgi_sex_final$gam)
-summary(model_lgi_sex_final$lme)
+summary(model_lgi_sex$gam)
+summary(model_lgi_sex$lme)
 
 prediction_lgi_sex <-
-  predict_response(model_lgi_sex_final, terms = "sex") |>
+  predict_response(model_lgi_sex, terms = "sex") |>
   as_tibble() |>
   transmute(
     sex = x,
@@ -4584,14 +4584,14 @@ aic_lgi_trauma
 
 ```{r}
 #| label: lgi-trauma-final
-model_lgi_trauma_final <- gamm(
+model_lgi_trauma <- gamm(
   lgi ~ trauma,
   random = list(bblid = ~ 1),
   data = data_lgi_trauma,
   method = "REML"
 )
 
-gam.check(model_lgi_trauma_final$gam)
+gam.check(model_lgi_trauma$gam)
 ```
 
 ### Results
@@ -4600,11 +4600,11 @@ gam.check(model_lgi_trauma_final$gam)
 
 ```{r}
 #| label: lgi-trauma-results
-summary(model_lgi_trauma_final$gam)
-summary(model_lgi_trauma_final$lme)
+summary(model_lgi_trauma$gam)
+summary(model_lgi_trauma$lme)
 
 prediction_lgi_trauma <-
-  predict_response(model_lgi_trauma_final, terms = "trauma [n=250]") |>
+  predict_response(model_lgi_trauma, terms = "trauma [n=250]") |>
   as_tibble() |>
   transmute(
     trauma = x,
@@ -4841,14 +4841,14 @@ aic_lgi_age_dx
 
 ```{r}
 #| label: lgi-age-dx-final
-model_lgi_age_dx_final <- gamm(
+model_lgi_age_dx <- gamm(
   lgi ~ s(age, by = dx) + dx,
   random = list(bblid = ~ 1),
   data = data_lgi_age_dx,
   method = "REML"
 )
 
-gam.check(model_lgi_age_dx_final$gam)
+gam.check(model_lgi_age_dx$gam)
 ```
 
 :::
@@ -4857,8 +4857,8 @@ gam.check(model_lgi_age_dx_final$gam)
 
 ```{r}
 #| label: lgi-age-dx-results
-summary(model_lgi_age_dx_final$gam)
-summary(model_lgi_age_dx_final$lme)
+summary(model_lgi_age_dx$gam)
+summary(model_lgi_age_dx$lme)
 
 prediction_lgi_age_dx <-
   data_lgi_age_dx |>
@@ -4870,7 +4870,7 @@ prediction_lgi_age_dx <-
 
 prediction_lgi_age_dx <-
   predict(
-    model_lgi_age_dx_final$gam,
+    model_lgi_age_dx$gam,
     newdata = prediction_lgi_age_dx,
     type = "response",
     se.fit = TRUE
@@ -4899,7 +4899,7 @@ plot_lgi_age_dx <-
   fill_scale_dx_4 +
   labs(
     title = "LGI Developmental Trajectories by Dx",
-    subtitle = model_lgi_age_dx_final |>
+    subtitle = model_lgi_age_dx |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Age",
@@ -5067,14 +5067,14 @@ aic_lgi_age_ses
 
 ```{r}
 #| label: lgi-age-ses-final
-model_lgi_age_ses_final <- gamm(
+model_lgi_age_ses <- gamm(
   lgi ~ s(age) + ses,
   random = list(bblid = ~ 1),
   data = data_lgi_age_ses,
   method = "REML"
 )
 
-gam.check(model_lgi_age_ses_final$gam)
+gam.check(model_lgi_age_ses$gam)
 ```
 
 :::
@@ -5083,8 +5083,8 @@ gam.check(model_lgi_age_ses_final$gam)
 
 ```{r}
 #| label: lgi-age-ses-results
-summary(model_lgi_age_ses_final$gam)
-summary(model_lgi_age_ses_final$lme)
+summary(model_lgi_age_ses$gam)
+summary(model_lgi_age_ses$lme)
 
 # LGI-Age by SES plot
 prediction_lgi_age_ses_1 <-
@@ -5103,7 +5103,7 @@ prediction_lgi_age_ses_1 <-
   ) |>
   unnest(age) |>
   select(age, ses) |>
-  (\(t) predict_response(model_lgi_age_ses_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_age_ses, terms = t))() |>
   as_tibble() |>
   transmute(
     age = x,
@@ -5142,7 +5142,7 @@ plot_lgi_age_ses_1 <-
   ) +
   labs(
     title = "LGI Developmental Trajectories by SES",
-    subtitle = model_lgi_age_ses_final |>
+    subtitle = model_lgi_age_ses |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Age",
@@ -5171,7 +5171,7 @@ prediction_lgi_age_ses_2 <-
   ) |>
   unnest(ses) |>
   select(age, ses) |>
-  (\(t) predict_response(model_lgi_age_ses_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_age_ses, terms = t))() |>
   as_tibble() |>
   transmute(
     age = x,
@@ -5210,7 +5210,7 @@ plot_lgi_age_ses_2 <-
   ) +
   labs(
     title = "LGI-SES Relationship by Age",
-    subtitle = model_lgi_age_ses_final |>
+    subtitle = model_lgi_age_ses |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "SES",
@@ -5370,14 +5370,14 @@ aic_lgi_age_sex
 
 ```{r}
 #| label: lgi-age-sex-final
-model_lgi_age_sex_final <- gamm(
+model_lgi_age_sex <- gamm(
   lgi ~ s(age, by = sex) + sex,
   random = list(bblid = ~ 1),
   data = data_lgi_age_sex,
   method = "REML"
 )
 
-gam.check(model_lgi_age_sex_final$gam)
+gam.check(model_lgi_age_sex$gam)
 ```
 
 :::
@@ -5386,11 +5386,11 @@ gam.check(model_lgi_age_sex_final$gam)
 
 ```{r}
 #| label: lgi-age-sex-results
-summary(model_lgi_age_sex_final$gam)
-summary(model_lgi_age_sex_final$lme)
+summary(model_lgi_age_sex$gam)
+summary(model_lgi_age_sex$lme)
 
 prediction_lgi_age_sex <-
-  predict_response(model_lgi_age_sex_final, terms = c("age [n=250]", "sex")) |>
+  predict_response(model_lgi_age_sex, terms = c("age [n=250]", "sex")) |>
   as_tibble() |>
   transmute(
     age = x,
@@ -5414,7 +5414,7 @@ plot_lgi_age_sex <-
   fill_scale_sex +
   labs(
     title = "LGI Developmental Trajectories by Sex",
-    subtitle = model_lgi_age_sex_final |>
+    subtitle = model_lgi_age_sex |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Age",
@@ -5643,14 +5643,14 @@ aic_lgi_age_trauma
 
 ```{r}
 #| label: lgi-age-trauma-final
-model_lgi_age_trauma_final <- gamm(
+model_lgi_age_trauma <- gamm(
   lgi ~ s(age) + trauma,
   random = list(bblid = ~ 1),
   data = data_lgi_age_trauma,
   method = "REML"
 )
 
-gam.check(model_lgi_age_trauma_final$gam)
+gam.check(model_lgi_age_trauma$gam)
 ```
 
 :::
@@ -5659,8 +5659,8 @@ gam.check(model_lgi_age_trauma_final$gam)
 
 ```{r}
 #| label: lgi-age-trauma-results
-summary(model_lgi_age_trauma_final$gam)
-summary(model_lgi_age_trauma_final$lme)
+summary(model_lgi_age_trauma$gam)
+summary(model_lgi_age_trauma$lme)
 
 # LGI-Age by Trauma plot
 prediction_lgi_age_trauma_1 <-
@@ -5678,7 +5678,7 @@ prediction_lgi_age_trauma_1 <-
   ) |>
   unnest(age) |>
   select(age, trauma) |>
-  (\(t) predict_response(model_lgi_age_trauma_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_age_trauma, terms = t))() |>
   as_tibble() |>
   transmute(
     age = x,
@@ -5718,7 +5718,7 @@ plot_lgi_age_trauma_1 <-
   ) +
   labs(
     title = "LGI Developmental Trajectories by Trauma",
-    subtitle = model_lgi_age_trauma_final |>
+    subtitle = model_lgi_age_trauma |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Age",
@@ -5747,7 +5747,7 @@ prediction_lgi_age_trauma_2 <-
   ) |>
   unnest(trauma) |>
   select(trauma, age) |>
-  (\(t) predict_response(model_lgi_age_trauma_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_age_trauma, terms = t))() |>
   as_tibble() |>
   transmute(
     trauma = x,
@@ -5796,7 +5796,7 @@ plot_lgi_age_trauma_2 <-
   ) +
   labs(
     title = "LGI-Trauma Relationship by Age",
-    subtitle = model_lgi_age_trauma_final |>
+    subtitle = model_lgi_age_trauma |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Trauma*",
@@ -6022,14 +6022,14 @@ aic_lgi_ses_sex
 
 ```{r}
 #| label: lgi-ses-sex-final
-model_lgi_ses_sex_final <- gamm(
+model_lgi_ses_sex <- gamm(
   lgi ~ ses + sex,
   random = list(bblid = ~ 1),
   data = data_lgi_ses_sex,
   method = "REML"
 )
 
-gam.check(model_lgi_ses_sex_final$gam)
+gam.check(model_lgi_ses_sex$gam)
 ```
 
 :::
@@ -6038,8 +6038,8 @@ gam.check(model_lgi_ses_sex_final$gam)
 
 ```{r}
 #| label: lgi-ses-sex-results
-summary(model_lgi_ses_sex_final$gam)
-summary(model_lgi_ses_sex_final$lme)
+summary(model_lgi_ses_sex$gam)
+summary(model_lgi_ses_sex$lme)
 
 prediction_lgi_ses_sex <-
   data_lgi_ses_sex |>
@@ -6055,7 +6055,7 @@ prediction_lgi_ses_sex <-
   ) |>
   unnest(ses) |>
   select(ses, sex) |>
-  (\(t) predict_response(model_lgi_ses_sex_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_ses_sex, terms = t))() |>
   as_tibble() |>
   transmute(
     ses = x,
@@ -6079,7 +6079,7 @@ plot_lgi_ses_sex <-
   fill_scale_sex +
   labs(
     title = "SES LGI Relationship by Sex",
-    subtitle = model_lgi_ses_sex_final |>
+    subtitle = model_lgi_ses_sex |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "SES",
@@ -6287,14 +6287,14 @@ aic_lgi_ses_trauma
 
 ```{r}
 #| label: lgi-ses-trauma-final
-model_lgi_ses_trauma_final <- gamm(
+model_lgi_ses_trauma <- gamm(
   lgi ~ ses + trauma,
   random = list(bblid = ~ 1),
   data = data_lgi_ses_trauma,
   method = "REML"
 )
 
-gam.check(model_lgi_ses_trauma_final$gam)
+gam.check(model_lgi_ses_trauma$gam)
 ```
 
 :::
@@ -6303,8 +6303,8 @@ gam.check(model_lgi_ses_trauma_final$gam)
 
 ```{r}
 #| label: lgi-ses-trauma-results
-summary(model_lgi_ses_trauma_final$gam)
-summary(model_lgi_ses_trauma_final$lme)
+summary(model_lgi_ses_trauma$gam)
+summary(model_lgi_ses_trauma$lme)
 
 # LGI-Trauma by SES plot
 prediction_lgi_ses_trauma_1 <-
@@ -6323,7 +6323,7 @@ prediction_lgi_ses_trauma_1 <-
   ) |>
   unnest(trauma) |>
   select(trauma, ses) |>
-  (\(t) predict_response(model_lgi_ses_trauma_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_ses_trauma, terms = t))() |>
   as_tibble() |>
   transmute(
     trauma = x,
@@ -6372,7 +6372,7 @@ plot_lgi_ses_trauma_1 <-
   ) +
   labs(
     title = "LGI Trauma Relationship by SES",
-    subtitle = model_lgi_ses_trauma_final |>
+    subtitle = model_lgi_ses_trauma |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Trauma*",
@@ -6406,7 +6406,7 @@ prediction_lgi_ses_trauma_2 <-
   ) |>
   unnest(ses) |>
   select(ses, trauma) |>
-  (\(t) predict_response(model_lgi_ses_trauma_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_ses_trauma, terms = t))() |>
   as_tibble() |>
   transmute(
     ses = x,
@@ -6448,7 +6448,7 @@ plot_lgi_ses_trauma_2 <-
   ) +
   labs(
     title = "LGI SES Relationship by Trauma",
-    subtitle = model_lgi_ses_trauma_final |>
+    subtitle = model_lgi_ses_trauma |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "SES",
@@ -6632,14 +6632,14 @@ aic_lgi_sex_trauma
 
 ```{r}
 #| label: lgi-sex-trauma-final
-model_lgi_sex_trauma_final <- gamm(
+model_lgi_sex_trauma <- gamm(
   lgi ~ sex + trauma,
   random = list(bblid = ~ 1),
   data = data_lgi_sex_trauma,
   method = "REML"
 )
 
-gam.check(model_lgi_sex_trauma_final$gam)
+gam.check(model_lgi_sex_trauma$gam)
 ```
 
 :::
@@ -6648,8 +6648,8 @@ gam.check(model_lgi_sex_trauma_final$gam)
 
 ```{r}
 #| label: lgi-sex-trauma-results
-summary(model_lgi_sex_trauma_final$gam)
-summary(model_lgi_sex_trauma_final$lme)
+summary(model_lgi_sex_trauma$gam)
+summary(model_lgi_sex_trauma$lme)
 
 prediction_lgi_sex_trauma <-
   data_lgi_sex_trauma |>
@@ -6665,7 +6665,7 @@ prediction_lgi_sex_trauma <-
   ) |>
   unnest(trauma) |>
   select(trauma, sex) |>
-  (\(t) predict_response(model_lgi_sex_trauma_final, terms = t))() |>
+  (\(t) predict_response(model_lgi_sex_trauma, terms = t))() |>
   as_tibble() |>
   transmute(
     trauma = x,
@@ -6694,7 +6694,7 @@ plot_lgi_sex_trauma <-
   fill_scale_sex +
   labs(
     title = "Trauma LGI Relationship by Sex",
-    subtitle = model_lgi_sex_trauma_final |>
+    subtitle = model_lgi_sex_trauma |>
       pluck("gam", "formula") |>
       deparse1(),
     x = "Trauma",
