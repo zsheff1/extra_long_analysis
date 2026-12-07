@@ -3025,6 +3025,419 @@ plot_lgi_cnb_no_vol_spd <-
 plot_lgi_cnb_no_vol_spd
 ```
 
+### Full Sample - LGI & Volume Interaction
+
+```{r}
+#| label: cnb-lgi-vol
+#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
+#| sample: full sample
+#| scale: global
+#| cnb-metric: [accuracy, speed]
+data_lgi_cnb_lv <-
+  demo |>
+  inner_join(
+    global_lgi,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  inner_join(
+    global_volume,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  inner_join(
+    cnb,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-many"
+  ) |> 
+  rename(cnb = value) |>
+  filter(measure %in% c("Accuracy", "Speed")) |>
+  drop_na(bblid, scanid, domain, measure, cnb, lgi, volume, age, sex) |>
+  mutate(
+    cnb = gam(cnb ~ sex) |>
+      residuals() |>
+      scale() |>
+      as.numeric(),
+    lgi = gam(lgi ~ s(age) + sex) |>
+      residuals() |>
+      scale() |>
+      as.numeric(),
+    volume = gam(volume ~ s(age) + sex) |>
+      residuals() |>
+      scale() |>
+      as.numeric(),
+    .by = c(domain, measure)
+  ) |>
+  select(bblid, scanid, domain, measure, cnb, lgi, volume)
+
+test_lgi_cnb_lv_add <-
+  data_lgi_cnb_lv |>
+  nest(.by = c(domain, measure)) |>
+  mutate(
+    test = future_map(data, \(d) {
+      lme(
+        cnb ~ lgi + volume,
+        random = ~ 1 | bblid,
+        data = d,
+        method = "REML"
+      )
+    }),
+    result = map(test, \(t) {
+      t |>
+        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        clean_names() |>
+        filter(term != "(Intercept)") |>
+        select(-effect)
+    })
+  ) |>
+  unnest(result)
+
+test_lgi_cnb_lv_inter <-
+  data_lgi_cnb_lv |>
+  nest(.by = c(domain, measure)) |>
+  mutate(
+    test = future_map(data, \(d) {
+      lme(
+        cnb ~ lgi*volume,
+        random = ~ 1 | bblid,
+        data = d,
+        method = "REML"
+      )
+    }),
+    result = map(test, \(t) {
+      t |>
+        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        clean_names() |>
+        filter(term == "lgi:volume") |>
+        select(-effect)
+    })
+  ) |>
+  unnest(result)
+
+test_lgi_cnb_lv <-
+  bind_rows(test_lgi_cnb_lv_add, test_lgi_cnb_lv_inter) |>
+  rename(beta = estimate, p = p_value) |>
+  mutate(
+    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
+    p_fdr = p.adjust(p, method = "fdr"),
+    significance = case_when(
+      p_fdr < 0.001 ~ "***",
+      p_fdr < 0.01 ~ "**",
+      p_fdr < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    .by = term
+  ) |>
+  arrange(measure, domain)
+```
+
+#### Accuracy
+
+```{r}
+#| label: cnb-lgi-vol-acc
+#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
+#| sample: full sample
+#| scale: global
+#| cnb-metric: accuracy
+results_lgi_cnb_lv_acc <-
+  test_lgi_cnb_lv |>
+  filter(measure == "Accuracy") |>
+  select(domain, term, beta, ci, p, p_fdr, significance) |>
+  kbl(
+    col.names = c("Domain", "Term", "β", "95% CI", "p", "pFDR", ""),
+    align = "lrrrrl",
+    digits = c(NA, NA, 3, NA, 5, 5, NA),
+    caption = "Association of CNB Accuracy with Global LGI and Volume"
+  )
+
+results_lgi_cnb_lv_acc
+
+group_levels <- c(-1.5, 0, 1.5)
+
+labeller_cnb_lgi_vol_acc <-
+  test_lgi_cnb_lv |>
+  filter(measure == "Accuracy", term == "lgi") |>
+  mutate(label = str_trim(str_c(domain, significance, sep = " "))) |>
+  select(domain, label) |>
+  deframe() |>
+  as_labeller()
+
+predictions_cnb_lgi_vol_acc <-
+  test_lgi_cnb_lv_add |>
+  filter(measure == "Accuracy") |>
+  select(domain, test) |>
+  distinct() |>
+  reframe(
+    predict_response(
+      test[[1]],
+      terms = c(
+        "lgi [n=200]",
+        str_c("volume [", str_c(group_levels, collapse = ","), "]")
+      )
+    ) |>
+      as_tibble(),
+    .by = domain
+  ) |>
+  transmute(
+    domain,
+    lgi = x,
+    volume = group |>
+      as.character() |>
+      as.numeric(),
+    cnb = predicted,
+    lower = conf.low,
+    upper = conf.high
+  )
+
+plot_cnb_lgi_vol_acc <-
+  ggplot(mapping = aes(x = lgi, y = cnb, group = volume, color = volume, fill = volume)) +
+  geom_point(
+    data = data_lgi_cnb_lv |> filter(measure == "Accuracy"),
+    alpha = 0.25,
+    size = 0.5
+  ) +
+  geom_ribbon(
+    data = predictions_cnb_lgi_vol_acc,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.5,
+    color = NULL
+  ) +
+  geom_line(data = predictions_cnb_lgi_vol_acc, linewidth = 0.5) +
+  scale_color_viridis_c(breaks = group_levels) +
+  scale_fill_viridis_c(breaks = group_levels) +
+  facet_wrap(~ domain, labeller = labeller_cnb_lgi_vol_acc) +
+  labs(
+    title = "Association of CNB Accuracy and Global LGI at Different Volume Levels",
+    subtitle = "Age and Sex Regressed",
+    x = "Global LGI",
+    y = "Accuracy",
+    color = "Volume",
+    fill = "Volume"
+  ) +
+  theme_linedraw()
+
+plot_cnb_lgi_vol_acc
+
+labeller_cnb_vol_lgi_acc <-
+  test_lgi_cnb_lv |>
+  filter(measure == "Accuracy", term == "volume") |>
+  mutate(label = str_trim(str_c(domain, significance, sep = " "))) |>
+  select(domain, label) |>
+  deframe() |>
+  as_labeller()
+
+predictions_cnb_vol_lgi_acc <-
+  test_lgi_cnb_lv_add |>
+  filter(measure == "Accuracy") |>
+  select(domain, test) |>
+  distinct() |>
+  reframe(
+    predict_response(
+      test[[1]],
+      terms = c(
+        "volume [n=200]",
+        str_c("lgi [", str_c(group_levels, collapse = ","), "]")
+      )
+    ) |>
+      as_tibble(),
+    .by = domain
+  ) |>
+  transmute(
+    domain,
+    volume = x,
+    lgi = group |>
+      as.character() |>
+      as.numeric(),
+    cnb = predicted,
+    lower = conf.low,
+    upper = conf.high
+  )
+
+plot_cnb_vol_lgi_acc <-
+  ggplot(mapping = aes(x = volume, y = cnb, group = lgi, color = lgi, fill = lgi)) +
+  geom_point(
+    data = data_lgi_cnb_lv |> filter(measure == "Accuracy"),
+    alpha = 0.25,
+    size = 0.5
+  ) +
+  geom_ribbon(
+    data = predictions_cnb_vol_lgi_acc,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.5,
+    color = NULL
+  ) +
+  geom_line(data = predictions_cnb_vol_lgi_acc, linewidth = 0.5) +
+  scale_color_viridis_c(breaks = group_levels) +
+  scale_fill_viridis_c(breaks = group_levels) +
+  facet_wrap(~ domain, labeller = labeller_cnb_vol_lgi_acc) +
+  labs(
+    title = "Association of CNB Accuracy and Volume at Different Global LGI Levels",
+    subtitle = "Age and Sex Regressed",
+    x = "Volume",
+    y = "Accuracy",
+    color = "LGI",
+    fill = "LGI"
+  ) +
+  theme_linedraw()
+
+plot_cnb_vol_lgi_acc
+```
+
+#### Speed
+
+```{r}
+#| label: cnb-lgi-vol-spd
+#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
+#| sample: full sample
+#| scale: global
+#| cnb-metric: speed
+results_lgi_cnb_lv_spd <-
+  test_lgi_cnb_lv |>
+  filter(measure == "Speed") |>
+  select(domain, term, beta, ci, p, p_fdr, significance) |>
+  kbl(
+    col.names = c("Domain", "Term", "β", "95% CI", "p", "pFDR", ""),
+    align = "lrrrrl",
+    digits = c(NA, NA, 3, NA, 5, 5, NA),
+    caption = "Association of CNB Speed with Global LGI and Volume"
+  )
+
+results_lgi_cnb_lv_spd
+
+group_levels <- c(-1.5, 0, 1.5)
+
+labeller_cnb_lgi_vol_spd <-
+  test_lgi_cnb_lv |>
+  filter(measure == "Speed", term == "lgi") |>
+  mutate(label = str_trim(str_c(domain, significance, sep = " "))) |>
+  select(domain, label) |>
+  deframe() |>
+  as_labeller()
+
+predictions_cnb_lgi_vol_spd <-
+  test_lgi_cnb_lv_add |>
+  filter(measure == "Speed") |>
+  select(domain, test) |>
+  distinct() |>
+  reframe(
+    predict_response(
+      test[[1]],
+      terms = c(
+        "lgi [n=200]",
+        str_c("volume [", str_c(group_levels, collapse = ","), "]")
+      )
+    ) |>
+      as_tibble(),
+    .by = domain
+  ) |>
+  transmute(
+    domain,
+    lgi = x,
+    volume = group |>
+      as.character() |>
+      as.numeric(),
+    cnb = predicted,
+    lower = conf.low,
+    upper = conf.high
+  )
+
+plot_cnb_lgi_vol_spd <-
+  ggplot(mapping = aes(x = lgi, y = cnb, group = volume, color = volume, fill = volume)) +
+  geom_point(
+    data = data_lgi_cnb_lv |> filter(measure == "Speed"),
+    alpha = 0.25,
+    size = 0.5
+  ) +
+  geom_ribbon(
+    data = predictions_cnb_lgi_vol_spd,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.5,
+    color = NULL
+  ) +
+  geom_line(data = predictions_cnb_lgi_vol_spd, linewidth = 0.5) +
+  scale_color_viridis_c(breaks = group_levels) +
+  scale_fill_viridis_c(breaks = group_levels) +
+  facet_wrap(~ domain, ncol = 4, labeller = labeller_cnb_lgi_vol_spd) +
+  labs(
+    title = "Association of CNB Speed and Global LGI at Different Volume Levels",
+    subtitle = "Age and Sex Regressed",
+    x = "Global LGI",
+    y = "Speed",
+    color = "Volume",
+    fill = "Volume"
+  ) +
+  theme_linedraw()
+
+plot_cnb_lgi_vol_spd
+
+labeller_cnb_vol_lgi_spd <-
+  test_lgi_cnb_lv |>
+  filter(measure == "Speed", term == "volume") |>
+  mutate(label = str_trim(str_c(domain, significance, sep = " "))) |>
+  select(domain, label) |>
+  deframe() |>
+  as_labeller()
+
+predictions_cnb_vol_lgi_spd <-
+  test_lgi_cnb_lv_add |>
+  filter(measure == "Speed") |>
+  select(domain, test) |>
+  distinct() |>
+  reframe(
+    predict_response(
+      test[[1]],
+      terms = c(
+        "volume [n=200]",
+        str_c("lgi [", str_c(group_levels, collapse = ","), "]")
+      )
+    ) |>
+      as_tibble(),
+    .by = domain
+  ) |>
+  transmute(
+    domain,
+    volume = x,
+    lgi = group |>
+      as.character() |>
+      as.numeric(),
+    cnb = predicted,
+    lower = conf.low,
+    upper = conf.high
+  )
+
+plot_cnb_vol_lgi_spd <-
+  ggplot(mapping = aes(x = volume, y = cnb, group = lgi, color = lgi, fill = lgi)) +
+  geom_point(
+    data = data_lgi_cnb_lv |> filter(measure == "Speed"),
+    alpha = 0.25,
+    size = 0.5
+  ) +
+  geom_ribbon(
+    data = predictions_cnb_vol_lgi_spd,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.5,
+    color = NULL
+  ) +
+  geom_line(data = predictions_cnb_vol_lgi_spd, linewidth = 0.5) +
+  scale_color_viridis_c(breaks = group_levels) +
+  scale_fill_viridis_c(breaks = group_levels) +
+  facet_wrap(~ domain, ncol = 4, labeller = labeller_cnb_vol_lgi_spd) +
+  labs(
+    title = "Association of CNB Speed and Volume at Different Global LGI Levels",
+    subtitle = "Age and Sex Regressed",
+    x = "Volume",
+    y = "Speed",
+    color = "LGI",
+    fill = "LGI"
+  ) +
+  theme_linedraw()
+
+plot_cnb_vol_lgi_spd
+```
+
 ### Clean Subsample
 
 Global LGI is not significantly associated with CNB accuracy in the clean subsample when controlling for age and sex. Global LGI was significantly negatively associated with speed in the domains of overall cognition, executive functioning, memory, and motor in the clean subsample when controlling for age and sex.
