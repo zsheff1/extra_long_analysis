@@ -5,7 +5,7 @@ author: "Zachary Heffernan"
 date: today
 ---
 
-::: {.content-visible when-profile="scratch"}
+ 
 
 # Set Up
 
@@ -29,6 +29,7 @@ library(furrr)
 library(emmeans)
 library(withr)
 library(performance)
+library(shadowtext)
 
 # Source
 source("R/mapping.R")
@@ -1101,7 +1102,7 @@ results_lgi_psy_regional <-
   arrange(region, laterality, desc(factor)) |>
   kbl(
     col.names = c(
-      "Region", "Laterality", "Clinical Factor", "β", "95% CI", "p", "pFDR", ""
+      "Region", "Laterality", "Clinical Factor", "\u03b2", "95% CI", "p", "pFDR", ""
     ),
     align = "llrrrrl",
     digits = c(NA, NA, NA, 3, NA, 5, 5, NA)
@@ -1209,7 +1210,7 @@ results_lgi_psy_lobular <-
   select(factor, lobe, beta, ci, p, p_fdr, significance) |>
   arrange(desc(factor), lobe) |>
   kbl(
-    col.names = c("Clinical Factor", "Lobe", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Clinical Factor", "Lobe", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "llrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA)
   )
@@ -1437,7 +1438,7 @@ results_regional_psy <-
   test_regional_psy |>
   select(region, laterality, beta, ci, p, p_fdr, significance) |>
   kbl(
-    col.names = c("Region", "Laterality", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Region", "Laterality", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "llrrrrrrl",
     digits = c(NA, NA, 3, NA, 3, 3, 5, 5, NA)
   )
@@ -1464,7 +1465,7 @@ plot_regional_psy <-
   labs(
     title = "Regional Differences in Mean LGI Between TD and PS",
     caption = "Only differences with pFDR < 0.05 are shown.",
-    fill = "β (PS - TD)"
+    fill = "\u03b2 (PS - TD)"
   ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
@@ -1547,7 +1548,7 @@ results_lgi_clinical <-
   select(factor, beta, ci, p, p_fdr, significance) |>
   arrange(factor) |>
   kbl(
-    col.names = c("Clinical Factor", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Clinical Factor", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Relationship Between Global LGI and Psychopathology Factors",
@@ -2674,7 +2675,7 @@ results_lgi_cnb_acc <-
   select(domain, beta, ci, p, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Accuracy with Global LGI"
@@ -2745,7 +2746,7 @@ results_lgi_cnb_spd <-
   select(domain, beta, ci, p, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Speed with Global LGI"
@@ -2881,6 +2882,66 @@ test_lgi_cnb_no_vol <-
   arrange(measure, domain)
 ```
 
+```{r}
+#| label: cnb-lgi-heatmap
+#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
+#| control: {method: residual, variables: [age, sex, volume]}
+#| sample: full sample
+#| scale: global
+#| cnb-metric: [accuracy, speed]
+data_cnb_lgi_heatmap <-
+  test_lgi_cnb_no_vol |>
+  mutate(
+    label = str_trim(str_c(
+      str_c("\u03b2", signif(beta, 3), sep = " = "),
+      str_c(
+        if_else(
+          p_fdr < 0.001,
+          "p < 0.001",
+          str_c("p", signif(p_fdr, 3), sep = " = ")
+        ),
+        significance
+      ),
+      sep = "\n"
+    )),
+    beta = replace_when(beta, p_fdr >= 0.05 ~ NA)
+  ) |>
+  select(domain, measure, beta, label)
+
+beta_max <- max(abs(data_cnb_lgi_heatmap$beta), na.rm = TRUE)
+
+viridis_colors <- viridisLite::viridis(128)
+
+plot_cnb_lgi_heatmap <-
+  ggplot(
+    data = data_cnb_lgi_heatmap,
+    mapping = aes(x = measure, y = domain, fill = beta)
+  ) +
+  geom_tile() +
+  geom_shadowtext(
+    aes(label = label),
+    color = "black",
+    bg.color = "white",
+    bg.r = 0.1
+  ) +
+  scale_y_discrete(limits = rev) +
+  scale_fill_gradientn(
+    name = "\u03b2",
+    colours = c(rev(viridis_colors), viridis_colors),
+    limits = c(-beta_max, beta_max),
+    na.value = "white"
+  ) +
+  labs(
+    title = "Effect of LGI on CNB Performance",
+    x = "Measure",
+    y = "Domain"
+  ) +
+  theme_linedraw() +
+  theme(panel.grid = element_blank())
+
+plot_cnb_lgi_heatmap
+```
+
 #### Accuracy
 
 ```{r}
@@ -2896,7 +2957,7 @@ results_lgi_cnb_no_vol_acc <-
   select(domain, beta, ci, p, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Accuracy with Global LGI"
@@ -2968,7 +3029,7 @@ results_lgi_cnb_no_vol_spd <-
   select(domain, beta, ci, p, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Speed with Global LGI"
@@ -3146,7 +3207,7 @@ results_lgi_cnb_lv_acc <-
   filter(measure == "Accuracy") |>
   select(domain, term, beta, ci, p, p_fdr, significance) |>
   kbl(
-    col.names = c("Domain", "Term", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "Term", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Accuracy with Global LGI and Volume"
@@ -3299,7 +3360,7 @@ results_lgi_cnb_lv_spd <-
   filter(measure == "Speed") |>
   select(domain, term, beta, ci, p, p_fdr, significance) |>
   kbl(
-    col.names = c("Domain", "Term", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "Term", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Speed with Global LGI and Volume"
@@ -3517,7 +3578,7 @@ results_lgi_cnb_clean <-
   select(measure, domain, beta, ci, p, p_fdr, significance) |>
   arrange(measure, domain) |>
   kbl(
-    col.names = c("Measure", "Domain", "β", "95% CI", "p", "pFDR", ""),
+    col.names = c("Measure", "Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "llrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Performance with Global LGI"
@@ -5408,7 +5469,7 @@ plot_age_trauma <-
   labs(
     title = "Correlation of Age and Trauma",
     subtitle = report_lme(test_age_trauma, "age") |>
-      str_replace_all("β", "b"),
+      str_replace_all("\u03b2", "b"),
     x = "Age",
     y = "Trauma*",
     caption = str_c(
@@ -6056,7 +6117,7 @@ plot_ses_trauma <-
   labs(
     title = "Correlation of SES and Trauma",
     subtitle = report_lme(test_ses_trauma, "ses") |>
-      str_replace_all("β", "b"),
+      str_replace_all("\u03b2", "b"),
     x = "SES",
     y = "Trauma*",
     caption = str_c(
