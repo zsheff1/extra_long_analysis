@@ -1,5 +1,5 @@
 execute: 
   echo: true
-  warning: false
-  message: false
+  warning: true
+  message: true
   eval: true

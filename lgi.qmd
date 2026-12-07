@@ -5,7 +5,7 @@ author: "Zachary Heffernan"
 date: today
 ---
 
- 
+::: {.content-visible when-profile="archive,scratch"}
 
 # Set Up
 
@@ -36,6 +36,14 @@ source("R/mapping.R")
 source("R/plotting.R")
 source("R/processing.R")
 source("R/reporting.R")
+
+# Define function
+quarto_profile <- function(profile) {
+  active <- str_split_1(Sys.getenv("QUARTO_PROFILE"), ",") |>
+    str_trim()
+
+  any(profile %in% active)
+}
 
 # Set Parallelization Strategy
 future::plan(future::multisession, workers = 4)
@@ -480,7 +488,7 @@ clean_subsample <-
   arrange(bblid, scanid)
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ## Sensitivity Analysis by Race
 
@@ -1220,12 +1228,15 @@ results_lgi_psy_lobular
 
 :::
 
+::: {.content-visible when-profile="archive"}
+
 ### LGI Factors vs Psychosis Factor
 
 An initial scree plot of regional LGI measures revealed a dominant first factor, suggesting substantial shared variance across cortical regions. To investigate additional regional variation, global LGI was regressed out of each regional LGI measure, and a second scree plot was generated from the residuals to guide the selection of regional factors. An exploratory bifactor model was then fitted to the original regional LGI measures, consisting of one general factor and eight specific regional factors. Bifactor indices, including factor determinacy (FD), were calculated to assess the suitability of the resulting factor scores for subsequent analyses. Only the general factor demonstrated adequate determinacy (FD = 0.995), while all eight regional factors fell below the selected threshold of FD ≥ 0.80 (range: 0.579–0.764). Consequently, the regional factor scores were not retained for downstream analyses.
 
 ```{r}
 #| label: lgi-factor-analysis
+#| eval: !expr quarto_profile("archive")
 #| control: {method: residual, variables: [age, sex]}
 imaging_wide <-
   inner_join(
@@ -1355,6 +1366,8 @@ plot_loadings <- ggplot() +
 
 plot_loadings
 ```
+
+:::
 
 ### Differences in Regional LGI between Psychosis and TD
 
@@ -4021,7 +4034,7 @@ plot_posthoc_tertile_cnb_spd
 
 Global LGI was significantly negatively associated with age, with evidence that this relationship was nonlinear. The nonlinear age model was favored over the linear model based on AIC and the significance of the additional nonlinear component. In the final model, age was significantly associated with global LGI ($EDF = 6.117$, $F = 417.2$, $p < 0.001$), explaining approximately 20.6% of the deviance. The final model was therefore `lgi ~ s(age)`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4046,6 +4059,7 @@ This model tests whether age has a significant linear association with global LG
 
 ```{r}
 #| label: lgi-age-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_1 <- gamm(
   lgi ~ age,
   random = list(bblid = ~ 1),
@@ -4062,6 +4076,7 @@ This model tests whether age has significant linear and nonlinear associations w
 
 ```{r}
 #| label: lgi-age-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_2 <- gamm(
   lgi ~ age + s(age, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -4078,6 +4093,7 @@ Model 2 had a lower AIC than Model 1 ($\Delta AIC = 375.19$), indicating greater
 
 ```{r}
 #| label: lgi-age-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_age <-
   list(
     model_lgi_age_1 = model_lgi_age_1,
@@ -4150,7 +4166,7 @@ plot_lgi_age
 
 Global LGI differed significantly between diagnosic groups ($F(3, 1359) = 7.6876$, $p < 0.001$), with PSY exhibiting lower global LGI than TD ($\beta = -0.24367$, $SE = 0.05274$, $p < 0.001$). This model's fixed effects (diagnostic group) explained 0.1% of variance in global LGI (marginal $R^2 = 0.001$). The final model was `lgi ~ dx`, with a participant-level random intercept.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4256,7 +4272,7 @@ plot_lgi_dx
 
 Global LGI was significantly positively associated with SES, with higher SES associated with higher global LGI. There was insufficient evidence of a nonlinear association, as the nonlinear component was not statistically significant and was effectively penalized to zero. The linear model was selected based on AIC and parsimony. In the final model, SES was significantly associated with global LGI ($\beta = 0.03333$, $SE = 0.00350$, $p < 0.001$), explaining approximately 6.5% of the deviance. The final model was therefore `lgi ~ ses`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4281,6 +4297,7 @@ This model tests whether SES has a significant linear association with global LG
 
 ```{r}
 #| label: lgi-ses-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_1 <- gamm(
   lgi ~ ses,
   random = list(bblid = ~ 1),
@@ -4297,6 +4314,7 @@ This model tests whether SES has significant linear and nonlinear associations w
 
 ```{r}
 #| label: lgi-ses-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_2 <- gamm(
   lgi ~ ses + s(ses, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -4313,6 +4331,7 @@ Model 1 had lower AIC than Model 2 ($\Delta AIC = 2$), indicating greater suppor
 
 ```{r}
 #| label: lgi-ses-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_ses <- 
   list(
     model_lgi_ses_1 = model_lgi_ses_1,
@@ -4385,7 +4404,7 @@ plot_lgi_ses
 
 Global LGI differed significantly between sexes, with females exhibiting lower global LGI than males ($\beta = -0.10977$, $SE = 0.00696$, $p < 0.001$). This model explained 12.8% of the deviance in global LGI. The final model was therefore `lgi ~ sex`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4487,7 +4506,7 @@ plot_lgi_sex
 
 Global LGI was significantly negatively associated with trauma exposure ($\beta = -0.02313$, $SE = 0.00291$, $p < 0.001$), explaining approximately 3.34% of the deviance. The final model was therefore `lgi ~ trauma`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4512,6 +4531,7 @@ This model tests whether trauma exposure has a significant linear association wi
 
 ```{r}
 #| label: lgi-trauma-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_trauma_1 <- gamm(
   lgi ~ trauma,
   random = list(bblid = ~ 1),
@@ -4528,6 +4548,7 @@ This model tests whether trauma exposure has significant linear and nonlinear as
 
 ```{r}
 #| label: lgi-trauma-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_trauma_2 <- gamm(
   lgi ~ trauma + s(trauma, k = 7, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -4544,6 +4565,7 @@ Model 1 had a lower AIC than Model 2 ($\Delta AIC = 2$), indicating a slight pre
 
 ```{r}
 #| label: lgi-trauma-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_trauma <-
   list(
     model_lgi_trauma_1 = model_lgi_trauma_1,
@@ -4635,7 +4657,7 @@ plot_lgi_trauma
 
 Age differed significantly across diagnostic groups. When modeled together, global LGI showed a significant nonlinear association with age, but no significant differences between diagnostic groups were observed after accounting for age. Neither the linear nor nonlinear age × diagnosis interactions were statistically significant. The most parsimonious model supported by the data was therefore `lgi ~ s(age) + dx`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4718,7 +4740,7 @@ plot_age_dx <-
 plot_age_dx
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -4728,6 +4750,7 @@ This model tests whether age and diagnosis are significantly associated with glo
 
 ```{r}
 #| label: lgi-age-dx-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_dx_1 <- gamm(
   lgi ~ age_c + dx + s(age_c, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -4744,6 +4767,7 @@ This model tests whether linear interactions between age and diagnosis are signi
 
 ```{r}
 #| label: lgi-age-dx-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_dx_2 <- gamm(
   lgi ~ age_c * dx + s(age_c, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -4760,6 +4784,7 @@ This model tests whether linear and nonlinear interactions between age and diagn
 
 ```{r}
 #| label: lgi-age-dx-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_dx_3 <- gamm(
   lgi ~ age_c * dx +
     s(age_c, m = c(2, 0)) +
@@ -4778,6 +4803,7 @@ This model estimates a separate smooth relationship between age and global LGI f
 
 ```{r}
 #| label: lgi-age-dx-4
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_dx_4 <- gamm(
   lgi ~ s(age_c, by = dx) + dx,
   random = list(bblid = ~ 1),
@@ -4794,6 +4820,7 @@ Model 1 exhibited the lowest AIC, with Model 2 receiving comparable support ($\D
 
 ```{r}
 #| label: lgi-age-dx-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_age_dx <-
   list(
     model_lgi_age_dx_1 = model_lgi_age_dx_1,
@@ -4887,7 +4914,7 @@ plot_lgi_age_dx
 
 Age and SES were not significantly correlated. When modeled together, age showed a significant nonlinear association with global LGI, while SES showed a significant linear association, suggesting that both contributed independently to LGI. There was no evidence of a significant linear age × SES interaction, and a more flexible tensor-product interaction was also not significant. The most complex model supported by the data was therefore `lgi ~ s(age) + ses`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -4932,7 +4959,7 @@ test_age_ses <-
 test_age_ses
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -4942,6 +4969,7 @@ This model tests whether age and SES have significant linear and nonlinear assoc
 
 ```{r}
 #| label: lgi-age-ses-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_ses_1 <- gamm(
   lgi ~ age +
     ses +
@@ -4961,6 +4989,7 @@ This model tests whether a linear interaction between age and SES is significant
 
 ```{r}
 #| label: lgi-age-ses-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_ses_2 <- gamm(
   lgi ~ age_c * ses_c +
     s(age_c, m = c(2, 0)) +
@@ -4979,6 +5008,7 @@ This model tests whether a potentially nonlinear interaction between age and SES
 
 ```{r}
 #| label: lgi-age-ses-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_ses_3 <- gamm(
   lgi ~ s(age) +
     s(ses) +
@@ -4997,6 +5027,7 @@ This model includes a nonlinear effect of age and a linear effect of SES on glob
 
 ```{r}
 #| label: lgi-age-ses-4
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_ses_4 <- gamm(
   lgi ~ age +
     ses +
@@ -5015,6 +5046,7 @@ Model 4 exhibited the lowest AIC, with Model 1 showing marginally less support (
 
 ```{r}
 #| label: lgi-age-ses-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_age_ses <-
   list(
     model_lgi_age_ses_1 = model_lgi_age_ses_1,
@@ -5195,7 +5227,7 @@ plot_lgi_age_ses_2
 
 Age differed significantly by sex, with females being slightly older than males on average. When modeled together, global LGI showed a significant nonlinear association with age and a significant main effect of sex, with males exhibiting higher global LGI than females at the centered reference age. Although the linear age × sex interaction was not statistically significant, the nonlinear interaction was significant, suggesting that the relationship between age and global LGI differs nonlinearly by sex. The best-supported model was therefore `lgi ~ s(age, by = sex) + sex`, explaining 32.1% of the deviance.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -5255,7 +5287,7 @@ plot_age_sex <-
 plot_age_sex
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -5265,6 +5297,7 @@ This model tests whether age and sex are significantly associated with global LG
 
 ```{r}
 #| label: lgi-age-sex-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_sex_1 <- gamm(
   lgi ~ age_c + sex + s(age_c, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -5281,6 +5314,7 @@ This model tests whether a linear interaction between age and sex is significant
 
 ```{r}
 #| label: lgi-age-sex-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_sex_2 <- gamm(
   lgi ~ age_c * sex + s(age_c, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -5297,6 +5331,7 @@ This model tests whether linear and nonlinear interactions between age and sex a
 
 ```{r}
 #| label: lgi-age-sex-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_sex_3 <- gamm(
   lgi ~ age_c * sex +
     s(age_c, m = c(2, 0)) +
@@ -5315,6 +5350,7 @@ Model 3 exhibited the lowest AIC, with Models 2 and 1 showing substantially less
 
 ```{r}
 #| label: lgi-age-sex-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_age_sex <-
   list(
     model_lgi_age_sex_1 = model_lgi_age_sex_1,
@@ -5393,7 +5429,7 @@ plot_lgi_age_sex
 
 Age and trauma exposure were significantly positively correlated. When modeled together, global LGI showed a significant nonlinear association with age and a significant negative linear association with trauma exposure, with greater trauma exposure associated with lower global LGI after accounting for age. Neither the linear nor nonlinear age × trauma interaction was statistically significant, suggesting insufficient evidence that the association between trauma exposure and global LGI varies with age. The additive model exhibited the lowest AIC, with more complex models providing no improvement in fit. The most parsimonious model supported by the data was therefore `lgi ~ s(age) + trauma`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -5484,7 +5520,7 @@ plot_age_trauma <-
 plot_age_trauma
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -5494,6 +5530,7 @@ This model tests whether age and trauma exposure have significant linear and non
 
 ```{r}
 #| label: lgi-age-trauma-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_trauma_1 <- gamm(
   lgi ~ age_c +
     trauma_c +
@@ -5513,6 +5550,7 @@ This model tests whether a linear interaction between age and trauma exposure is
 
 ```{r}
 #| label: lgi-age-trauma-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_trauma_2 <- gamm(
   lgi ~ age_c * trauma_c +
     s(age_c, m = c(2, 0)) +
@@ -5531,6 +5569,7 @@ This model tests whether a potentially nonlinear interaction between age and tra
 
 ```{r}
 #| label: lgi-age-trauma-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_trauma_3 <- gamm(
   lgi ~ s(age) +
     s(trauma, k = 7) +
@@ -5548,6 +5587,7 @@ This model tests whether a linear interaction between age and trauma exposure is
 
 ```{r}
 #| label: lgi-age-trauma-4
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_trauma_4 <- gamm(
   lgi ~ age * trauma,
   random = list(bblid = ~ 1),
@@ -5564,6 +5604,7 @@ This model tests whether age and trauma exposure are significantly associated wi
 
 ```{r}
 #| label: lgi-age-trauma-5
+#| eval: !expr quarto_profile("archive")
 model_lgi_age_trauma_5 <- gamm(
   lgi ~ age_c + trauma_c +
     s(age_c, m = c(2, 0)),
@@ -5580,6 +5621,7 @@ Model 5 exhibited the lowest AIC, with Model 1 showing marginally less support (
 
 ```{r}
 #| label: lgi-age-trauma-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_age_trauma <-
   list(
     model_lgi_age_trauma_1 = model_lgi_age_trauma_1,
@@ -5777,7 +5819,7 @@ plot_lgi_age_trauma_2
 
 SES differed significantly by sex, with males having higher SES than females on average. When modeled together, both SES and sex showed significant associations with global LGI, with higher SES associated with higher global LGI and males exhibiting higher global LGI than females after accounting for SES. There was insufficient evidence of a significant linear or nonlinear SES × sex interaction. Although a model allowing sex-specific nonlinear SES associations had the lowest AIC, its improvement over the simpler additive models was negligible. The most parsimonious model supported by the data was therefore `lgi ~ ses + sex`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -5843,7 +5885,7 @@ plot_ses_sex <-
 plot_ses_sex
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -5853,6 +5895,7 @@ This model tests whether SES and sex are significantly associated with global LG
 
 ```{r}
 #| label: lgi-ses-sex-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_sex_1 <- gamm(
   lgi ~ ses + sex,
   random = list(bblid = ~ 1),
@@ -5869,6 +5912,7 @@ This model tests whether a linear interaction between SES and sex is significant
 
 ```{r}
 #| label: lgi-ses-sex-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_sex_2 <- gamm(
   lgi ~ ses * sex,
   random = list(bblid = ~ 1),
@@ -5885,6 +5929,7 @@ This model tests whether SES and sex are significantly associated with global LG
 
 ```{r}
 #| label: lgi-ses-sex-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_sex_3 <- gamm(
   lgi ~ ses_c + sex + s(ses_c, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -5901,6 +5946,7 @@ This model tests whether linear and nonlinear interactions between SES and sex a
 
 ```{r}
 #| label: lgi-ses-sex-4
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_sex_4 <- gamm(
   lgi ~ ses_c * sex +
     s(ses_c, m = c(2, 0)) +
@@ -5919,6 +5965,7 @@ This model tests whether SES has potentially nonlinear associations with global 
 
 ```{r}
 #| label: lgi-ses-sex-5
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_sex_5 <- gamm(
   lgi ~ sex + s(ses, by = sex),
   random = list(bblid = ~ 1),
@@ -5935,6 +5982,7 @@ This model tests whether SES and sex are significantly associated with global LG
 
 ```{r}
 #| label: lgi-ses-sex-6
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_sex_6 <- gamm(
   lgi ~ s(ses) + sex,
   random = list(bblid = ~ 1),
@@ -5951,6 +5999,7 @@ All six models exhibited similar AIC values ($\Delta AIC < 2$), indicating compa
 
 ```{r}
 #| label: lgi-ses-sex-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_ses_sex <-
   list(
     model_lgi_ses_sex_1 = model_lgi_ses_sex_1,
@@ -6045,7 +6094,7 @@ plot_lgi_ses_sex
 
 SES and trauma exposure were significantly negatively correlated. When modeled together, higher SES was significantly associated with higher global LGI, while greater trauma exposure was significantly associated with lower global LGI. There was insufficient evidence of significant linear or nonlinear SES × trauma interactions. Although the most complex model suggested some nonlinearity in the trauma association, the improvement in model fit was small, and the nonlinear components in the other models were effectively penalized to zero. The most parsimonious model supported by the data was therefore `lgi ~ ses + trauma`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -6132,7 +6181,7 @@ plot_ses_trauma <-
 plot_ses_trauma
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -6142,6 +6191,7 @@ This model tests whether SES and trauma exposure have significant linear associa
 
 ```{r}
 #| label: lgi-ses-trauma-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_trauma_1 <- gamm(
   lgi ~ ses + trauma,
   random = list(bblid = ~ 1),
@@ -6158,6 +6208,7 @@ This model tests whether SES and trauma exposure have significant linear and non
 
 ```{r}
 #| label: lgi-ses-trauma-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_trauma_2 <- gamm(
   lgi ~ ses_c +
     trauma_c +
@@ -6177,6 +6228,7 @@ This model tests whether a linear interaction between SES and trauma exposure is
 
 ```{r}
 #| label: lgi-ses-trauma-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_trauma_3 <- gamm(
   lgi ~ ses_c * trauma_c +
     s(ses_c, m = c(2, 0)) +
@@ -6195,6 +6247,7 @@ This model tests whether a potentially nonlinear interaction between SES and tra
 
 ```{r}
 #| label: lgi-ses-trauma-4
+#| eval: !expr quarto_profile("archive")
 model_lgi_ses_trauma_4 <- gamm(
   lgi ~ s(ses) +
     s(trauma, k = 7) +
@@ -6213,6 +6266,7 @@ All four models exhibited relatively similar AIC values, with Models 1, 2, and 4
 
 ```{r}
 #| label: lgi-ses-trauma-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_ses_trauma <-
   list(
     model_lgi_ses_trauma_1 = model_lgi_ses_trauma_1,
@@ -6411,7 +6465,7 @@ plot_lgi_ses_trauma_2
 
 Trauma exposure did not differ significantly between females and males. When modeled together, greater trauma exposure was significantly associated with lower global LGI, while males exhibited significantly higher global LGI than females after accounting for trauma exposure. There was insufficient evidence of a nonlinear association between trauma exposure and global LGI, or of significant linear or nonlinear sex × trauma interactions. The most parsimonious model supported by the data was therefore `lgi ~ sex + trauma`.
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Sample
 
@@ -6459,7 +6513,7 @@ test_sex_trauma <-
 test_sex_trauma
 ```
 
-::: {.content-visible when-profile="scratch"}
+::: {.content-visible when-profile="archive"}
 
 ### Model Selection
 
@@ -6469,6 +6523,7 @@ This model tests whether sex and trauma exposure are significantly associated wi
 
 ```{r}
 #| label: lgi-sex-trauma-1
+#| eval: !expr quarto_profile("archive")
 model_lgi_sex_trauma_1 <- gamm(
   lgi ~ sex + trauma,
   random = list(bblid = ~ 1),
@@ -6485,6 +6540,7 @@ This model tests whether trauma exposure and sex are significantly associated wi
 
 ```{r}
 #| label: lgi-sex-trauma-2
+#| eval: !expr quarto_profile("archive")
 model_lgi_sex_trauma_2 <- gamm(
   lgi ~ sex + trauma_c + s(trauma_c, k = 7, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -6501,6 +6557,7 @@ This model tests whether a linear interaction between sex and trauma exposure is
 
 ```{r}
 #| label: lgi-sex-trauma-3
+#| eval: !expr quarto_profile("archive")
 model_lgi_sex_trauma_3 <- gamm(
   lgi ~ sex * trauma_c + s(trauma_c, k = 7, m = c(2, 0)),
   random = list(bblid = ~ 1),
@@ -6517,6 +6574,7 @@ This model tests whether linear and nonlinear interactions between sex and traum
 
 ```{r}
 #| label: lgi-sex-trauma-4
+#| eval: !expr quarto_profile("archive")
 model_lgi_sex_trauma_4 <- gamm(
   lgi ~ sex * trauma_c +
     s(trauma_c, k = 7, m = c(2, 0)) +
@@ -6535,6 +6593,7 @@ This model tests whether a linear interaction between sex and trauma exposure is
 
 ```{r}
 #| label: lgi-sex-trauma-5
+#| eval: !expr quarto_profile("archive")
 model_lgi_sex_trauma_5 <- gamm(
   lgi ~ sex * trauma_c,
   data = data_lgi_sex_trauma,
@@ -6551,6 +6610,7 @@ All five models exhibited similar AIC values ($\Delta AIC < 2$), indicating comp
 
 ```{r}
 #| label: lgi-sex-trauma-selection
+#| eval: !expr quarto_profile("archive")
 aic_lgi_sex_trauma <-
   list(
     model_lgi_sex_trauma_1 = model_lgi_sex_trauma_1,
