@@ -1493,6 +1493,46 @@ plot_regional_psy
 General psychopathology, and ADHD showed a significant negative correlation with Global LGI. No such relationship was observed for depression, mania, psychosis negative, or psychosis positive.
 
 ```{r}
+data_tmp <-
+  demo |>
+  inner_join(
+    dx,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  inner_join(
+    clinical,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-many"
+  ) |>
+  filter(
+    dx_3 == "PS",
+    type == "bifactor",
+    factor %in% c("Psychosis Negative", "Psychosis Positive")
+  ) |>
+  select(bblid, scanid, age, sex, factor, value)
+
+test_tmp <-
+  data_tmp |>
+  nest(.by = factor) |>
+  mutate(
+    test = map(data, \(d) gamm(value ~ s(age) + sex, random = list(bblid = ~ 1), data = d, method = "REML")),
+    results = map(test, \(t) t$gam |> broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |> clean_names())
+  ) |>
+  unnest(results)
+
+plot_tmp <-
+  ggplot(
+    data = predict_response(test_tmp$test[[2]], terms = c("age [n=200]", "sex")) |>
+      as_tibble(),
+    mapping = aes(x = x, y = predicted, group = group, color = group)
+  ) +
+  geom_line()
+
+plot_tmp
+```
+
+```{r}
 #| label: clinical-factors-raw
 #| test: {method: lme, dv: [general p, adhd, depression, mania, psychosis positive, psychosis negative], iv: lgi, random: bblid}
 #| control: {method: residual, variables: [age, sex]}
