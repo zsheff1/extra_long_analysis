@@ -131,9 +131,10 @@ raw_cnb_speed <- read_csv(path_cnb_speed)
 
 # Clean Data
 
+## Demographics
+
 ```{r}
-#| label: clean-data
-# Demographics
+#| label: clean-data-demo
 demo <-
   full_join(
     raw_sub,
@@ -173,8 +174,12 @@ bblid_doscan <-
   semi_join(demo, by = join_by(bblid, scanid)) |>
   select(bblid, scanid, doscan) |>
   mutate(doscan = lubridate::mdy(doscan))
+```
 
-# Environment
+## Environment
+
+```{r}
+#| label: clean-data-env
 env <-
   full_join(
     raw_env_ses,
@@ -185,8 +190,13 @@ env <-
   rename(trauma = Trauma_Exposure, ses = envSES) |>
   select(bblid, trauma, ses) |>
   arrange(bblid)
+```
 
-# Imaging
+## Imaging
+
+```{r}
+#| label: clean-data-imaging
+# General
 imaging_qc <- raw_qc |>
   summarize(euler = mean(euler), .by = c(bblid, scanid)) |>
   mutate(qc = cume_dist(euler)) |>
@@ -200,13 +210,7 @@ imaging <- raw_imaging |>
   select(bblid, scanid, lobe, laterality, region, lgi, area, volume) |>
   drop_na()
 
-lgi_lobe <- imaging |>
-  summarize(lgi = weighted.mean(lgi, area), .by = c(bblid, scanid, lobe)) |>
-  mutate(lobe = factor(
-    str_to_title(lobe),
-    levels = c("Frontal", "Parietal", "Occipital", "Temporal", "Cingulate")
-  ))
-
+# Global
 global_area <- raw_imaging |>
   semi_join(imaging_qc, by = join_by(bblid, scanid)) |>
   filter(metric == "area", region == "WhiteSurfArea") |>
@@ -223,7 +227,6 @@ global_thickness <- raw_imaging |>
   pivot_wider(id_cols = c(bblid, scanid, laterality), names_from = region, values_from = value) |>
   summarize(thickness = weighted.mean(MeanThickness, WhiteSurfArea), .by = c(bblid, scanid))
 
-
 global_volume <- raw_imaging |>
   semi_join(imaging_qc, by = join_by(bblid, scanid)) |>
   filter(region == "BrainSegVolNotVent") |>
@@ -237,7 +240,23 @@ global_imaging <-
   full_join(global_thickness, by = join_by(bblid, scanid), relationship = "one-to-one") |>
   full_join(global_volume, by = join_by(bblid, scanid), relationship = "one-to-one") 
 
-# Cognitive
+# Lobular
+imaging_lobe <- imaging |>
+  summarize(
+    lgi = weighted.mean(lgi, area),
+    volume = sum(volume),
+    .by = c(bblid, scanid, lobe)
+  ) |>
+  mutate(lobe = factor(
+    str_to_title(lobe),
+    levels = c("Frontal", "Parietal", "Occipital", "Temporal", "Cingulate")
+  ))
+```
+
+## Cognitive
+
+```{r}
+#| label: clean-data-cog
 cnb_dump <-
   read_csv(
     path_new_cnb,
@@ -317,8 +336,12 @@ cnb <-
   ) |>
   arrange(bblid, scanid, measure, domain) |>
   drop_na()
+```
 
-# Clinical
+## Clinical
+
+```{r}
+#| label: clean-data-clin
 clinical <-
   raw_clinical |>
   mutate(clinical_row = row_number()) |>
@@ -1273,14 +1296,25 @@ No lobes were found where LGI was significantly associated with psychosis factor
 #| scale: lobe
 plot_lgi_lobe <-
   ggplot(
-    data = lgi_lobe,
+    data = imaging_lobe,
     mapping = aes(x = lobe, y = lgi)
   ) +
   geom_boxplot() +
-  labs(title = "Distribution of LGI by Lobe", x = "Lobe", y = "Lobular LGI") +
+  labs(title = "Distribution of Gyrification by Lobe", x = "Lobe", y = "Gyrification") +
   theme_linedraw()
 
 plot_lgi_lobe
+
+plot_volume_lobe <-
+  ggplot(
+    data = imaging_lobe,
+    mapping = aes(x = lobe, y = volume)
+  ) +
+  geom_boxplot() +
+  labs(title = "Distribution of Volume by Lobe", x = "Lobe", y = "Volume (mm\u00b3)") +
+  theme_linedraw()
+
+plot_volume_lobe
 ```
 
 ::: {.collapsible-table data-rows="5"}
@@ -1293,7 +1327,7 @@ plot_lgi_lobe
 data_lgi_psy_lobular <-
   demo |>
   inner_join(
-    lgi_lobe,
+    imaging_lobe,
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
@@ -1310,7 +1344,7 @@ data_lgi_psy_lobular <-
   drop_na(bblid, scanid, lobe, lgi, factor, psychosis, age, sex) |>
   mutate(
     across(
-      c(lgi, psychosis),
+      c(lgi, volume, psychosis),
       \(x) {
         gam(x ~ s(age) + sex) |>
           residuals() |>
@@ -1320,7 +1354,7 @@ data_lgi_psy_lobular <-
     ),
     .by = c(factor, lobe)
   ) |>
-  select(bblid, scanid, lobe, lgi, factor, psychosis)
+  select(bblid, scanid, lobe, lgi, volume, factor, psychosis)
 
 test_lgi_psy_lobular <-
   data_lgi_psy_lobular |>
@@ -1328,7 +1362,7 @@ test_lgi_psy_lobular <-
   mutate(
     test = future_map(data, \(d) {
       lme(
-        psychosis ~ lgi,
+        psychosis ~ lgi + volume,
         random = ~ 1 | bblid,
         data = d,
         method = "REML"
@@ -1338,8 +1372,8 @@ test_lgi_psy_lobular <-
       t |>
         broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
         clean_names() |>
-        filter(term == "lgi") |>
-        select(-effect, -term)
+        filter(term %in% c("lgi", "volume")) |>
+        select(-effect)
     })
   ) |>
   unnest(result) |>
@@ -1353,17 +1387,17 @@ test_lgi_psy_lobular <-
       p_fdr < 0.05 ~ "*",
       TRUE ~ ""
     ),
-    .by = factor
+    .by = c(factor, term)
   )
 
 results_lgi_psy_lobular <-
   test_lgi_psy_lobular |>
-  select(factor, lobe, beta, ci, p, p_fdr, significance) |>
-  arrange(desc(factor), lobe) |>
+  select(factor, term, lobe, beta, ci, p, p_fdr, significance) |>
+  arrange(desc(factor), lobe, term) |>
   kbl(
-    col.names = c("Clinical Factor", "Lobe", "\u03b2", "95% CI", "p", "pFDR", ""),
-    align = "llrrrrl",
-    digits = c(NA, NA, 3, NA, 5, 5, NA)
+    col.names = c("Clinical Factor", "Term", "Lobe", "\u03b2", "95% CI", "p", "pFDR", ""),
+    align = "lllrrrrl",
+    digits = c(NA, NA, NA, 3, NA, 5, 5, NA)
   )
 
 results_lgi_psy_lobular
