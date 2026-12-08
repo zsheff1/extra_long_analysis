@@ -200,9 +200,6 @@ imaging <- raw_imaging |>
   select(bblid, scanid, lobe, laterality, region, lgi, area, volume) |>
   drop_na()
 
-global_lgi <- imaging |>
-  summarize(lgi = weighted.mean(lgi, area), .by = c(bblid, scanid))
-
 lgi_lobe <- imaging |>
   summarize(lgi = weighted.mean(lgi, area), .by = c(bblid, scanid, lobe)) |>
   mutate(lobe = factor(
@@ -210,12 +207,35 @@ lgi_lobe <- imaging |>
     levels = c("Frontal", "Parietal", "Occipital", "Temporal", "Cingulate")
   ))
 
-global_volume <- raw_imaging |>
-  filter(region == "BrainSegVolNotVent") |>
+global_area <- raw_imaging |>
   semi_join(imaging_qc, by = join_by(bblid, scanid)) |>
+  filter(metric == "area", region == "WhiteSurfArea") |>
+  drop_na(bblid, scanid, value) |>
+  filter(n() == 2, all(c("left", "right") %in% laterality), .by = c(bblid, scanid)) |>
+  summarize(area = sum(value), .by = c(bblid, scanid))
+
+global_lgi <- imaging |>
+  summarize(lgi = weighted.mean(lgi, area), .by = c(bblid, scanid))
+
+global_thickness <- raw_imaging |>
+  semi_join(imaging_qc, by = join_by(bblid, scanid)) |>
+  filter(region %in% c("MeanThickness", "WhiteSurfArea")) |>
+  pivot_wider(id_cols = c(bblid, scanid, laterality), names_from = region, values_from = value) |>
+  summarize(thickness = weighted.mean(MeanThickness, WhiteSurfArea), .by = c(bblid, scanid))
+
+
+global_volume <- raw_imaging |>
+  semi_join(imaging_qc, by = join_by(bblid, scanid)) |>
+  filter(region == "BrainSegVolNotVent") |>
   rename(volume = value) |>
   select(bblid, scanid, volume) |>
   drop_na()
+
+global_imaging <-
+  global_area |>
+  full_join(global_lgi, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  full_join(global_thickness, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  full_join(global_volume, by = join_by(bblid, scanid), relationship = "one-to-one") 
 
 # Cognitive
 cnb_dump <-
@@ -812,6 +832,90 @@ demo_kable_tertile
 # Local Gyrification Index
 
 Local Gyrification Index (LGI) is a measure of cortical gyrification. Prior to calculating LGI, the FreeSurfer pipeline has already reconstructed the pial surface. To calculate LGI FreeSurfer performs morphological closing, which is analogous to wrapping the cortical surface tightly in cellophane. LGI is then the ratio between the surface area of the pial surface and this abstract outer surface, calculated locally at many points across the cortex.
+
+## Surface Metrics
+
+```{r}
+#| label: surface-metrics-comparison
+#| fig-height: 8
+data_metrics <-
+  inner_join(
+    demo,
+    global_imaging,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  pivot_longer(
+    cols = c(area, lgi, thickness, volume),
+    names_to = "metric",
+    values_to = "value"
+  ) |>
+  select(bblid, age, sex, metric, value)
+
+prediction_metrics <-
+  data_metrics |>
+  nest(.by = metric) |>
+  mutate(
+    test = map(data, \(d) {
+      gamm(
+        value ~ s(age, by = sex) + sex,
+        random = list(bblid = ~ 1),
+        data = d,
+        method = "REML"
+      )
+    })
+  ) |>
+  reframe(
+    predict_response(test[[1]], terms = c("age [n=200]", "sex")) |>
+      as_tibble(),
+    .by = metric
+  ) |>
+  transmute(
+    metric,
+    age = x,
+    sex = group,
+    value = predicted, 
+    lower = as.numeric(conf.low),
+    upper = as.numeric(conf.high)
+  )
+
+plot_metrics <-
+  ggplot(
+    mapping = aes(x = age, y = value, group = sex, color = sex, fill = sex)
+  ) +
+  geom_point(data = data_metrics, alpha = 0.25, size = 0.5) +
+  geom_ribbon(
+    data = prediction_metrics,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.5,
+    color = NULL
+  ) +
+  geom_line(data = prediction_metrics, linewidth = 0.5) +
+  facet_wrap(
+    ~ metric,
+    scales = "free_y",
+    labeller = as_labeller(c(
+      area = "Surface Area (mm\u00b2)",
+      lgi = "Gyrification",
+      thickness = "Cortical Thickness (mm)",
+      volume = "Volume (mm\u00b3)"
+    ))
+  ) +
+  scale_y_continuous(
+    labels = scales::label_number(scale_cut = scales::cut_short_scale())
+  ) +
+  color_scale_sex +
+  fill_scale_sex +
+  labs(
+    title = "Trajectories of Surface Metrics",
+    x = "Age",
+    y = NULL
+  ) +
+  theme_linedraw() +
+  theme(legend.position = "bottom")
+
+plot_metrics
+```
 
 ## Relationship Between LGI and Volume
 
