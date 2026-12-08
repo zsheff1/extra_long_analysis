@@ -1616,7 +1616,7 @@ plot_lgi_clinical
 ```{r}
 #| label: clinical-factors-trajectories
 #| sample: PS participants
-data_tmp <-
+data_psy_traj <-
   demo |>
   inner_join(
     dx,
@@ -1635,8 +1635,8 @@ data_tmp <-
   ) |>
   select(bblid, scanid, age, sex, factor, value)
 
-test_tmp <-
-  data_tmp |>
+test_psy_traj <-
+  data_psy_traj |>
   nest(.by = factor) |>
   mutate(
     test = map(data, \(d) {
@@ -1655,8 +1655,8 @@ test_tmp <-
   ) |>
   unnest(results)
 
-prediction_tmp <-
-  test_tmp |>
+prediction_psy_traj <-
+  test_psy_traj |>
   reframe(
     predict_response(test[[1]], terms = c("age [n=200]", "sex")) |>
       as_tibble(),
@@ -1671,18 +1671,18 @@ prediction_tmp <-
     upper = as.numeric(conf.high)
   )
 
-plot_tmp <-
+plot_psy_traj <-
   ggplot(
     mapping = aes(x = age, y = value, group = sex, color = sex, fill = sex)
   ) +
-  geom_point(data = data_tmp, alpha = 0.5, size = 1) +
+  geom_point(data = data_psy_traj, alpha = 0.5, size = 1) +
   geom_ribbon(
-    data = prediction_tmp,
+    data = prediction_psy_traj,
     mapping = aes(ymin = lower, ymax = upper),
     alpha = 0.5,
     color = NULL
   ) +
-  geom_line(data = prediction_tmp, linewidth = 0.75) +
+  geom_line(data = prediction_psy_traj, linewidth = 0.75) +
   facet_wrap(~ factor) +
   color_scale_sex +
   fill_scale_sex +
@@ -1693,7 +1693,7 @@ plot_tmp <-
   ) +
   theme_linedraw()
 
-plot_tmp
+plot_psy_traj
 ```
 
 # Psychopathology (Binary GOASSESS)
