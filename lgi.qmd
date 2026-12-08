@@ -611,7 +611,7 @@ plot_inter_timepoint
 
 ```{r}
 #| label: cleveland-plot
-#| fig-height: 10
+#| fig-height: 8
 color_seed <- 19104
 
 data_cleveland <-

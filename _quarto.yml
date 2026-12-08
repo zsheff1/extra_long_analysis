@@ -7,9 +7,13 @@ profile:
 format:
   html:
     toc: true
-    toc-depth: 3
+    toc-depth: 4
     embed-resources: true
     fig-format: png
+
+knitr:
+  opts_chunk:
+    out.width: "100%"
 
 bibliography: references.bib
 csl: biological-psychiatry.csl
