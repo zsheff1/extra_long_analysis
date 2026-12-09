@@ -1574,28 +1574,53 @@ data_regional_td_psy <-
     dx = fct_drop(dx_3),
     region = str_c(laterality, region, sep = "_")
   ) |>
-  drop_na(bblid, scanid, region, lgi, dx, age, sex) |>
+  drop_na(bblid, scanid, region, lgi, volume, dx, age, sex) |>
   mutate(
-    lgi = gam(lgi ~ s(age) + sex) |>
-      residuals() |>
-      scale() |>
-      as.numeric(),
+    across(c(lgi, volume), \(x) {
+      gam(x ~ s(age) + sex) |>
+        residuals() |>
+        scale() |>
+        as.numeric()
+    }),
     .by = region
   ) |>
-  select(bblid, scanid, region, lgi, dx)
+  select(bblid, scanid, region, lgi, volume, dx)
 
-test_regional_psy <-
+test_regional_psy_lgi <-
   data_regional_td_psy |>
   nest(.by = region) |>
   mutate(
+    dv = "lgi",
     test = future_map(data, \(d) {
       lme(
-        lgi ~ dx,
+        lgi ~ dx + volume,
         random = ~ 1 | bblid,
         data = d,
-        method = "REML"
+        method = "REML",
+        control = lmeControl(opt = "optim")
       )
-    }),
+    })
+  )
+
+test_regional_psy_vol <-
+  data_regional_td_psy |>
+  nest(.by = region) |>
+  mutate(
+    dv = "volume",
+    test = future_map(data, \(d) {
+      lme(
+        volume ~ dx + lgi,
+        random = ~ 1 | bblid,
+        data = d,
+        method = "REML",
+        control = lmeControl(opt = "optim")
+      )
+    })
+  )
+
+test_regional_psy <-
+  bind_rows(test_regional_psy_lgi, test_regional_psy_vol) |>
+  mutate(
     result = map(test, \(t) {
       t |>
         broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
@@ -1621,7 +1646,8 @@ test_regional_psy <-
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
       TRUE ~ ""
-    )
+    ),
+    .by = dv
   )
 
 results_regional_psy <-
@@ -1647,10 +1673,12 @@ plot_regional_psy <-
         ),
         hemi = str_to_lower(laterality),
         beta = replace_when(beta, p_fdr >= 0.05 ~ NA)
-      ),
+      ) |>
+      group_by(dv),
     mapping = aes(fill = beta),
     position = position_brain(view ~ hemi)
   ) +
+  facet_wrap(~ dv) +
   scale_fill_viridis_c(direction = -1) +
   labs(
     title = "Regional Differences in Mean LGI Between TD and PS",
