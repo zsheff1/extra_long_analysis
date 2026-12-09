@@ -940,6 +940,140 @@ plot_metrics <-
 plot_metrics
 ```
 
+```{r}
+#| label: surface-metrics-correlation
+#| test: {method: lme, dv: [area, lgi, thickness, volume], iv: [area, lgi, thickness, volume], random: bblid}
+#| control: {method: residual, variables: [s(age), sex]}
+#| scale: global
+surface_labels <- c(
+  area = "Area",
+  lgi = "LGI",
+  thickness = "Thickness",
+  volume = "Volume"
+)
+
+layout_global_surface <-
+  expand_grid(
+    row = c("area", "lgi", "thickness", "volume"),
+    col = c("area", "lgi", "thickness", "volume")
+  ) |>
+  mutate(
+    status = case_when(
+      row > col ~ "lower",
+      row == col ~ "diagonal",
+      row < col ~ "upper"
+    )
+  )
+
+test_global_surface <-
+  layout_global_surface |>
+  filter(status == "lower") |>
+  mutate(
+    data = map2(row, col, \(r, c) {
+      demo |>
+        inner_join(
+          global_imaging,
+          by = join_by(bblid, scanid),
+          relationship = "one-to-one"
+        ) |>
+        rename(x = all_of(c), y = all_of(r)) |>
+        drop_na(bblid, age, sex, x, y) |>
+        mutate(across(c(x, y), \(z) {
+          gam(z ~ s(age) + sex) |>
+            residuals() |>
+            scale() |>
+            as.numeric()
+        })) |>
+        select(bblid, x, y)
+    }),
+    test = map(data, \(d) {
+      lme(y ~ x, random = ~ 1 | bblid, data = d, method = "REML")
+    }),
+    result = map(test, \(t) {
+      broom.mixed::tidy(t, effects = "fixed", conf.int = TRUE) |>
+        clean_names() |>
+        filter(term == "x") |>
+        select(-effect, -term)
+    }),
+    prediction = map(test, \(t) {
+      predict_response(t, terms = "x [n=200]") |>
+        as_tibble() |>
+        transmute(
+          x,
+          y = predicted,
+          lower = conf.low,
+          upper = conf.high
+        )
+    })
+  )
+
+data_global_surface <-
+  test_global_surface |>
+  unnest(data) |>
+  select(row, col, x, y)
+
+predictions_global_surface <-
+  test_global_surface |>
+  select(row, col, prediction) |>
+  unnest(prediction)
+
+results_global_surface <-
+  test_global_surface |>
+  select(row, col, result) |>
+  unnest(result) |>
+  rename(row = col, col = row) |>
+  mutate(
+    p_fdr = p.adjust(p_value, method = "fdr"),
+    significance = case_when(
+      p_fdr < 0.001 ~ "***",
+      p_fdr < 0.01 ~ "**",
+      p_fdr < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    label = str_c(
+      sprintf("\u03b2 = %.3f", estimate),
+      if_else(
+        p_fdr < 0.001,
+        "p < 0.001",
+        sprintf("p = %.3f", p_fdr)
+      ),
+      significance,
+      sep = "\n"
+    ) |>
+      str_trim()
+  )
+
+plot_global_surface <-
+  ggplot(mapping = aes(x = x, y = y)) +
+  geom_blank(data = layout_global_surface, inherit.aes = FALSE) +
+  geom_point(data = data_global_surface, alpha = 0.15, size = 0.5) +
+  geom_ribbon(
+    data = predictions_global_surface,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.2
+  ) +
+  geom_line(data = predictions_global_surface) +
+  geom_text(
+    data = results_global_surface,
+    mapping = aes(label = label),
+    x = 0,
+    y = 0,
+    inherit.aes = FALSE
+  ) +
+  facet_grid(
+    row ~ col,
+    labeller = labeller(
+      row = surface_labels,
+      col = surface_labels
+    )
+  ) +
+  coord_fixed() +
+  labs(title = "Relationships Between Surface Metrics", x = NULL, y = NULL) +
+  theme_linedraw()
+
+plot_global_surface
+```
+
 ## Relationship Between LGI and Volume
 
 ### Global LGI vs Brain Parenchymal Volume
