@@ -30,6 +30,7 @@ library(emmeans)
 library(withr)
 library(performance)
 library(shadowtext)
+library(scico)
 
 # Source
 source("R/mapping.R")
@@ -503,7 +504,7 @@ The following analyses use the ExtraLong imaging sample.
 
 ## Subsample
 
-The "Clean Subsample" consists of people where LGI data is available, who did not endorse any trauma exposures, who reported their race as "White", who are Typically Developing according to `Dxpmrv7`. Within each sex, the 25 eligible individuals with brain parenchymal volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the full sample were selected.
+The "Clean Subsample" consists of people where imaging data is available, who did not endorse any trauma exposures, who reported their race as "White", and who are Typically Developing according to `dxpmrv7`. Within each sex, the 25 eligible individuals with brain parenchymal volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the full sample were selected.
 
 ```{r}
 #| label: subsample-clean
@@ -1241,12 +1242,19 @@ results_lgi_volume <-
   select(region, laterality, beta, ci, p, p_fdr, significance) |>
   arrange(region, laterality) |>
   kbl(
-    col.names = c("Region", "Laterality", "beta", "95% CI", "p", "pFDR", ""),
+    col.names = c("Region", "Laterality", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "llrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA)
   )
 
 results_lgi_volume
+
+beta_max_lgi_volume <-
+  test_lgi_volume |>
+  filter(p_fdr < 0.05) |>
+  pull(beta) |>
+  abs() |>
+  max()
 
 plot_lgi_volume <-
   ggplot() +
@@ -1264,11 +1272,15 @@ plot_lgi_volume <-
     mapping = aes(fill = beta),
     position = position_brain(view ~ hemi)
   ) +
-  scale_fill_viridis_c() +
+  scale_fill_scico(
+    palette = "bam",
+    midpoint = 0,
+    limits = c(-beta_max_lgi_volume, beta_max_lgi_volume)
+  ) +
   labs(
     title = "Regional Associations Between LGI and Volume",
     caption = "Only associations with pFDR < 0.05 are shown.",
-    fill = expression(beta)
+    fill = "\u03b2"
   ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
@@ -1379,7 +1391,7 @@ results_lgi_psy_regional <-
 
 results_lgi_psy_regional
 
-max_value <-
+beta_max_lgi_psy_regional <-
   test_lgi_psy_regional |>
   filter(term == "volume", factor == "Psychosis Negative", p_fdr < 0.05) |>
   pull(beta) |>
@@ -1403,10 +1415,10 @@ plot_lgi_psy_regional <-
     mapping = aes(fill = beta),
     position = position_brain(view ~ hemi)
   ) +
-  scale_fill_gradientn(
-    colors = c(my_red, "white", my_green),
-    values = rescale(c(-max_value, 0, max_value)),
-    limits = c(-max_value, max_value)
+  scale_fill_scico(
+    palette = "bam",
+    midpoint = 0,
+    limits = c(-beta_max_lgi_psy_regional, beta_max_lgi_psy_regional)
   ) +
   labs(
     title = "Effect of Regional Volume on Psychosis Negative",
@@ -1668,11 +1680,7 @@ plot_loadings <- ggplot() +
     position = position_brain(view ~ hemi)
   ) +
   facet_wrap(~ factor, ncol = 4, nrow = 2) +
-  scale_fill_gradientn(
-    colors = c(my_red, "white", my_green),
-    values = rescale(c(-1, 0, 1)),
-    limits = c(-1, 1)
-  ) +
+  scale_fill_scico(palette = "bam", midpoint = 0, limits = c(-1, 1)) +
   theme_void()
 
 plot_loadings
@@ -1795,6 +1803,13 @@ results_regional_psy <-
 
 results_regional_psy
 
+beta_max_regional_psy <-
+  test_regional_psy |>
+  filter(p_fdr < 0.05) |>
+  pull(beta) |>
+  abs() |>
+  max()
+
 plot_regional_psy <-
   ggplot() +
   geom_brain(
@@ -1813,7 +1828,11 @@ plot_regional_psy <-
     position = position_brain(view ~ hemi)
   ) +
   facet_wrap(~ dv) +
-  scale_fill_viridis_c(direction = -1) +
+  scale_fill_scico(
+    palette = "bam",
+    midpoint = 0,
+    limits = c(-beta_max_regional_psy, beta_max_regional_psy)
+  ) +
   labs(
     title = "Regional Differences in Mean LGI Between TD and PS",
     caption = "Only differences with pFDR < 0.05 are shown.",
@@ -3345,9 +3364,11 @@ data_cnb_lgi_heatmap <-
   ) |>
   select(domain, measure, beta, label)
 
-beta_max <- max(abs(data_cnb_lgi_heatmap$beta), na.rm = TRUE)
-
-viridis_colors <- viridisLite::viridis(128)
+beta_max_cnb_lgi_heatmap <-
+  data_cnb_lgi_heatmap |>
+  pull(beta) |>
+  abs() |>
+  max(na.rm = TRUE)
 
 plot_cnb_lgi_heatmap <-
   ggplot(
@@ -3362,16 +3383,17 @@ plot_cnb_lgi_heatmap <-
     bg.r = 0.1
   ) +
   scale_y_discrete(limits = rev) +
-  scale_fill_gradientn(
-    name = "\u03b2",
-    colours = c(rev(viridis_colors), viridis_colors),
-    limits = c(-beta_max, beta_max),
+  scale_fill_scico(
+    palette = "bam",
+    midpoint = 0,
+    limits = c(-beta_max_cnb_lgi_heatmap, beta_max_cnb_lgi_heatmap),
     na.value = "white"
   ) +
   labs(
     title = "Effect of LGI on CNB Performance",
     x = "Measure",
-    y = "Domain"
+    y = "Domain",
+    fill = "\u03b2"
   ) +
   theme_linedraw() +
   theme(panel.grid = element_blank())
