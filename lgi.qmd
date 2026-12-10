@@ -1165,7 +1165,7 @@ plot_lgi_volume_global
 
 ### Regional LGI vs Volume
 
-LGI was significantly correlated with volume in all cortical brain regions except the bilateral temporal poles. The strength of the correlation varied widely, from very weak ($r = 0.0877$) in the right frontal pole to very strong ($r = 0.567$) in the left rostral anterior cingulate.
+Gyrification was significantly positively associated with volume in 66 of 68 cortical regions. The strength of the relationship varied widely, from very weak ($\beta = 0.119$) in the Right Frontal Pole to very strong ($\beta = 0.548$) in the Left Rostral Anterior Cingulate. The Right Temporal Pole did not have a significant relationship between gyrification and volume. In the Left Temporal Pole, gyrification was significantly negatively associated with volume ($\beta = -0.0423$).
 
 ::: {.collapsible-table data-rows="5"}
 
@@ -1292,9 +1292,9 @@ plot_lgi_volume
 
 ## Regionality of Relationship Between LGI and Psychosis
 
-### Regional LGI vs Psychosis Factor
+### Psychosis Factors vs Regional Gyrification and Volume
 
-No regions were found where LGI was significantly associated with psychosis factors in the full sample when controlling for age and sex.
+In the mixed effect model `psychosis ~ lgi + volume`, when controlling for age and sex and with random effects for participants, run for both positive and negative psychosis factors, it was found that volume is significantly associated with negative psychosis symptoms in 10 of 68 regions. The Right Pericalcerine region was the only one significantly positively associated with negative psychosis symptoms ($\beta = 0.0748$). Those regions where volume was significantly negatively associated with negative psychosis symptoms were relatively homogenous in strength ranging from weaker in the Right Entorhinal Cortex ($\beta = -0.0668$) to stronger in the Right Precuneus ($\beta = -0.0868$). There were no significant relationships involving gyrification or positive psychosis sytmpoms.
 
 ::: {.collapsible-table data-rows="5"}
 
@@ -1433,9 +1433,9 @@ plot_lgi_psy_regional
 
 :::
 
-### Lobular LGI vs Psychosis Factor
+### Psychosis Factors vs Lobular Gyrification and Volume
 
-No lobes were found where LGI was significantly associated with psychosis factors in the full sample when controlling for age and sex.
+No lobes were found where gyrification or volume were significantly associated with psychosis factors in the full sample when controlling for age and sex.
 
 ```{r}
 #| label: lgi-lobular-exploratory
@@ -1553,7 +1553,7 @@ results_lgi_psy_lobular
 
 ::: {.content-visible when-profile="archive"}
 
-### LGI Factors vs Psychosis Factor
+### Psychosis Factors vs Regional Gyrification Factors
 
 An initial scree plot of regional LGI measures revealed a dominant first factor, suggesting substantial shared variance across cortical regions. To investigate additional regional variation, global LGI was regressed out of each regional LGI measure, and a second scree plot was generated from the residuals to guide the selection of regional factors. An exploratory bifactor model was then fitted to the original regional LGI measures, consisting of one general factor and eight specific regional factors. Bifactor indices, including factor determinacy (FD), were calculated to assess the suitability of the resulting factor scores for subsequent analyses. Only the general factor demonstrated adequate determinacy (FD = 0.995), while all eight regional factors fell below the selected threshold of FD ≥ 0.80 (range: 0.579–0.764). Consequently, the regional factor scores were not retained for downstream analyses.
 
@@ -1688,9 +1688,9 @@ plot_loadings
 
 :::
 
-### Differences in Regional LGI between Psychosis and TD
+### Differences in Regional Gyrification and Volume between PS and TD
 
-LGI is significantly lower in those with psychosis, relative to controls, in 52 of 68 regions. Cohen's d, the standardized mean difference, varried widely, from relatively small $(d = 0.140)$ in the Right Postcentral, to relatively large $(d = 0.284)$ in the Left Lateral Orbitofrontal.
+LGI is significantly lower in those with psychosis, relative to controls, in 6 of 68 regions. The effect size of these regions was relatively homogeneous with weaker effects in the Right Rostral Middle Frontal region ($\beta = -0.0610$) and stronger effects in the Right Medial Orbitofrontal region ($\beta = -0.157$).
 
 ::: {.collapsible-table data-rows="5"}
 
@@ -1834,7 +1834,7 @@ plot_regional_psy <-
     limits = c(-beta_max_regional_psy, beta_max_regional_psy)
   ) +
   labs(
-    title = "Regional Differences in Mean LGI Between TD and PS",
+    title = "Regional Differences in Surface Metrics Between TD and PS",
     caption = "Only differences with pFDR < 0.05 are shown.",
     fill = "\u03b2 (PS - TD)"
   ) +
@@ -1848,7 +1848,7 @@ plot_regional_psy
 
 # Psychopathology (Factor Scores)
 
-General psychopathology, and ADHD showed a significant negative correlation with Global LGI. No such relationship was observed for depression, mania, psychosis negative, or psychosis positive.
+General psychopathology showed a significant negative correlation with Global LGI. No such relationship was observed for specific psychopathology factors.
 
 ```{r}
 #| label: clinical-factors-raw
@@ -1971,6 +1971,8 @@ plot_lgi_clinical
 
 ## Psychosis Trajectories
 
+WIthin PS participants, it wsa round that negative psychosis symptoms become stronger with age and positive psychosis symptoms become weaker with age. These effects are true in both men and women, though they have differing trajectories.
+
 ```{r}
 #| label: clinical-factors-trajectories
 #| sample: PS participants
@@ -2056,7 +2058,7 @@ plot_psy_traj
 
 # Psychopathology (Binary GOASSESS)
 
-At the category level, participants with behavior disorders had significantly lower global LGI than participants without behavior disorders when correcting for age and sex. No such relationship was observed for anxiety disorders, eating disorders, mood disorders, or positive psychosis symptoms. At the individual disorder level, only conduct disorder and oppositional defiance disorder show this significant difference.
+At the category level, participants with behavior disorders had significantly lower global LGI than participants without behavior disorders when correcting for age and sex. No such relationship was observed for anxiety disorders, eating disorders, mood disorders, or positive psychosis symptoms. At the individual disorder level, only conduct disorder and oppositional defiance disorder show this significant difference. In post-hoc sensitivity analyses in subsamples with only white participants and only black participants, these results did not survive, suggesting they were driven by race effects in both gyrificaiton and also in GOASSESS behavioral disorder diagnoses.
 
 ## Comorbidities
 
@@ -3044,7 +3046,7 @@ plot_lgi_goa_psy
 
 ### Full Sample
 
-Global LGI is significantly positvely associated with CNB accuracy in all domains when controlling for age and sex in the full sample. Global LGI was also significantly positvely associated with Complex Cognition speed and significantly negatively associated with executive functioning speed and memory speed, when controlling for age and sex in the full sample.
+Global LGI is significantly positvely associated with CNB accuracy in all domains when controlling for age and sex in the full sample. Global LGI was also significantly positvely associated with speed in overall cognition, complex cognition, social cognition, discounting, and motor; it was significantly negatively associated with speed in Executive Functioning when controlling for age and sex in the full sample. Results in the discounting domain should be interpreted carefully due to the small sample size.
 
 ```{r}
 #| label: lgi-cnb-full
@@ -3260,7 +3262,7 @@ plot_lgi_cnb_spd
 
 ### Full Sample - Volume Regressed
 
-Global LGI is significantly positvely associated with CNB accuracy in all domains except Social Cognition when controlling for age, sex and volume in the full sample. Global LGI was also significantly negatively associated with speed in the Executive and Memory domains, when controlling for age, sex and volume in the full sample.
+Global LGI is significantly positvely associated with CNB accuracy in all domains except social cognition when controlling for age and sex in the full sample. Global LGI was significantly negatively associated with speed in executive functioning and memory domains when controlling for age and sex in the full sample. Results in the discounting domain should be interpreted carefully due to the small sample size.
 
 ```{r}
 #| label: lgi-cnb-full-no-vol
@@ -3546,6 +3548,8 @@ plot_lgi_cnb_no_vol_spd
 ```
 
 ### Full Sample - LGI & Volume Interaction
+
+To investigate the relative impacts of gyrification and volume on cognition, a mixed effects model of the form `cognition ~ lgi * volume` was run for both speed and accuracy across all CNB domains while controlling for age and sex, and with random effects for participants. It was found that gyrification was significantly positively associated with accuracy in overall cognition as well as in the executive, memory, and complex cognition domains. Additionally, volume was significantly positively associated with accuracy in overall cognition and in the executive, memory, complex, and social domains. Gyrification was significantly negatively associated with speed in the executive and memory domains. Volume was signifantly positively associated with speed in overall cognition as well as in the executive, memory, complex, social, and motor domains. The interaction of volume and gyrification was not significantly associated with accuracy or speed in any domains tested.
 
 ```{r}
 #| label: cnb-lgi-vol
@@ -3960,7 +3964,7 @@ plot_cnb_vol_lgi_spd
 
 ### Clean Subsample
 
-Global LGI is not significantly associated with CNB accuracy in the clean subsample when controlling for age and sex. Global LGI was significantly negatively associated with speed in the domains of overall cognition, executive functioning, memory, and motor in the clean subsample when controlling for age and sex.
+Gyrification is not significantly associated with CNB accuracy in the clean subsample when controlling for age and sex. Gyrification was significantly negatively associated with speed in the executive and memory domains in the clean subsample when controlling for age and sex.
 
 ```{r}
 #| label: lgi-cnb-clean
