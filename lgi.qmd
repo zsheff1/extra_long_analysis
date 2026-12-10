@@ -612,6 +612,7 @@ plot_inter_timepoint
 
 ```{r}
 #| label: cleveland-plot
+#| renderings: [light, dark]
 #| fig-height: 8
 color_seed <- 19104
 
@@ -647,9 +648,11 @@ plot_cleveland <-
     size = 0.4,
     alpha = 0.6
   ) +
-  scale_color_viridis_c() +
   labs(x = "Age", y = NULL) +
-  theme_linedraw() +
+  theme_linedraw()
+
+plot_cleveland +
+  scale_color_viridis_c() +
   theme(
     axis.text.y = element_blank(),
     axis.ticks.y = element_blank(),
@@ -658,7 +661,16 @@ plot_cleveland <-
     legend.position = "none"
   )
 
-plot_cleveland
+plot_cleveland +
+  scale_color_viridis_c(option = "plasma") +
+  theme_dark +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank(),
+    legend.position = "none"
+  )
 ```
 
 ## Demographics
@@ -7154,39 +7166,3 @@ plot_lgi_sex_trauma <-
 
 plot_lgi_sex_trauma
 ```
-
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll(".collapsible-table").forEach(container => {
-    const n = Number(container.dataset.rows ?? 5);
-
-    container.querySelectorAll("table").forEach(table => {
-      const rows = [...table.querySelectorAll("tbody tr")];
-
-      if (rows.length <= n) return;
-
-      rows.slice(n).forEach(row => row.hidden = true);
-
-      const button = document.createElement("button");
-      button.textContent = `Show more`;
-      button.className = "collapsible-table-button";
-
-      let expanded = false;
-
-      button.addEventListener("click", () => {
-        expanded = !expanded;
-
-        rows.slice(n).forEach(row => {
-          row.hidden = !expanded;
-        });
-
-        button.textContent = expanded
-          ? "Show less"
-          : `Show more`;
-      });
-
-      table.insertAdjacentElement("afterend", button);
-    });
-  });
-});
-</script>

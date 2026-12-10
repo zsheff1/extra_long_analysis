@@ -32,3 +32,18 @@ colors_group <- c(
 )
 color_scale_group <- scale_color_manual(values = colors_group)
 fill_scale_group <- scale_fill_manual(values = colors_group)
+
+theme_dark <- theme(
+  text = element_text(color = "#FFFFFF"),
+  plot.background = element_rect(fill = "#222222", color = NA),
+  panel.background = element_rect(fill = "#222222", color = NA),
+  panel.border = element_rect(fill = NA, color = "#444444"),
+  panel.grid.major = element_line(color = "#444444"),
+  panel.grid.minor = element_line(color = "#303030"),
+  axis.text = element_text(color = "#ADB5BD"),
+  axis.ticks = element_line(color = "#888888"),
+  legend.background = element_rect(fill = "#222222", color = NA),
+  legend.key = element_rect(fill = "#222222", color = NA),
+  strip.background = element_rect(fill = "#303030", color = "#444444"),
+  strip.text = element_text(color = "#FFFFFF")
+)
