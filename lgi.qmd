@@ -1047,7 +1047,7 @@ results_global_surface <-
 plot_global_surface <-
   ggplot(mapping = aes(x = x, y = y)) +
   geom_blank(data = layout_global_surface, inherit.aes = FALSE) +
-  geom_point(data = data_global_surface, alpha = 0.15, size = 0.5) +
+  geom_point(data = data_global_surface, alpha = 0.1, size = 0.25) +
   geom_ribbon(
     data = predictions_global_surface,
     mapping = aes(ymin = lower, ymax = upper),
