@@ -6,9 +6,11 @@ my_teal <- "#1EA187"
 my_blue <- "#37659D"
 my_purple <- "#47337E"
 
-colors_sex <- c("Female" = my_red, "Male" = my_blue)
-color_scale_sex <- scale_color_manual(name = "Sex", values = colors_sex)
-fill_scale_sex <- scale_fill_manual(name = "Sex", values = colors_sex)
+scale_sex <- scale_color_manual(
+  name = "Sex",
+  values = c("Female" = my_red, "Male" = my_blue),
+  aesthetics = c("color", "fill"),
+)
 
 colors_dx_2 <- c("FALSE" = my_green, "TRUE" = my_red)
 color_scale_dx_2 <- scale_color_manual(values = colors_dx_2)
@@ -27,11 +29,36 @@ colors_dx_4 <- c(
 color_scale_dx_4 <- scale_color_manual(values = colors_dx_4)
 fill_scale_dx_4 <- scale_fill_manual(values = colors_dx_4)
 
-colors_group <- c(
-  "g1v1" = my_red, "g1v3" = my_orange, "g3v1" = my_purple, "g3v3" = my_green
-)
-color_scale_group <- scale_color_manual(values = colors_group)
-fill_scale_group <- scale_fill_manual(values = colors_group)
+scale_group <- function(theme = c("light", "dark")) {
+  theme <- match.arg(theme)
+
+  ggplot2::scale_color_manual(
+    values = c(
+      "g1v1" = switch(
+        EXPR = theme,
+        light = viridis::viridis(4)[1],
+        dark = viridis::plasma(5)[2]
+      ),
+      "g1v3" = switch(
+        EXPR = theme,
+        light = viridis::viridis(4)[2],
+        dark = viridis::plasma(5)[3]
+      ),
+      "g3v1" = switch(
+        EXPR = theme,
+        light = viridis::viridis(4)[3],
+        dark = viridis::plasma(5)[4]
+      ),
+      "g3v3" = switch(
+        EXPR = theme,
+        light = viridis::viridis(4)[4],
+        dark = viridis::plasma(5)[5]
+      )
+    ),
+    aesthetics = c("color", "fill"),
+    na.value = switch(EXPR = theme, light = "grey35", dark = "grey65")
+  )
+}
 
 theme_dark <- theme(
   text = element_text(color = "#FFFFFF"),
@@ -45,5 +72,16 @@ theme_dark <- theme(
   legend.background = element_rect(fill = "#222222", color = NA),
   legend.key = element_rect(fill = "#222222", color = NA),
   strip.background = element_rect(fill = "#303030", color = "#444444"),
-  strip.text = element_text(color = "#FFFFFF")
+  strip.text = element_text(color = "#FFFFFF"),
+  geom = element_geom(ink = "white")
+)
+
+old_par <- par(
+  bg = "#222222",
+  fg = "white",
+  col = "white",
+  col.axis = "white",
+  col.lab = "white",
+  col.main = "white",
+  col.sub = "white"
 )

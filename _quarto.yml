@@ -22,6 +22,8 @@ format:
 knitr:
   opts_chunk:
     out.width: "100%"
+    dev.args:
+      bg: "transparent"
 
 bibliography: references.bib
 csl: biological-psychiatry.csl

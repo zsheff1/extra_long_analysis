@@ -508,6 +508,7 @@ The "Clean Subsample" consists of people where imaging data is available, who di
 
 ```{r}
 #| label: subsample-clean
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 clean_subsample <-
   demo |>
   full_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
@@ -538,6 +539,7 @@ clean_subsample <-
 
 ```{r}
 #| label: subsample-race
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 black_participants <-
   demo |>
   filter(race == "Black") |>
@@ -558,7 +560,9 @@ white_participants <-
 ## Timepoints
 
 ```{r}
-#| label: timepoints
+#| label: timepoints-1
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 plot_timepoints_1 <-
   ggplot(
     data = demo |>
@@ -573,6 +577,17 @@ plot_timepoints_1 <-
   ) +
   theme_linedraw()
 
+plot_timepoints_1
+
+plot_timepoints_1 +
+  aes(fill = I("grey65")) +
+  theme_dark
+```
+
+```{r}
+#| label: timepoints-2
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 plot_timepoints_2 <-
   ggplot(
     data = demo |>
@@ -587,6 +602,17 @@ plot_timepoints_2 <-
   ) +
   theme_linedraw()
 
+plot_timepoints_2
+
+plot_timepoints_2 +
+  aes(fill = I("grey65")) +
+  theme_dark
+```
+
+```{r}
+#| label: timepoints-3
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 plot_inter_timepoint <-
   ggplot(
     data = demo |>
@@ -603,15 +629,17 @@ plot_inter_timepoint <-
   ) +
   theme_linedraw()
 
-plot_timepoints_1
-plot_timepoints_2
 plot_inter_timepoint
+
+plot_inter_timepoint +
+  theme_dark
 ```
 
 ## Cleveland
 
 ```{r}
 #| label: cleveland-plot
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| renderings: [light, dark]
 #| fig-height: 8
 color_seed <- 19104
@@ -662,7 +690,7 @@ plot_cleveland +
   )
 
 plot_cleveland +
-  scale_color_viridis_c(option = "plasma") +
+  scale_color_viridis_c(option = "plasma", begin = 0.25) +
   theme_dark +
   theme(
     axis.text.y = element_blank(),
@@ -677,6 +705,7 @@ plot_cleveland +
 
 ```{r}
 #| label: demos-table
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 demo_full <-
   demo |>
   left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
@@ -740,6 +769,8 @@ demo_kable
 
 ```{r}
 #| label: tertile-groups
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
 data_lgi_vol_tertile <-
@@ -777,8 +808,7 @@ plot_lgi_vol_tertile <-
     data = data_lgi_vol_tertile,
     mapping = aes(x = lgi, y = volume, color = group)
   ) +
-  geom_point(alpha = 0.75, size = 1) +
-  color_scale_group +
+  geom_point(alpha = 0.5, size = 1) +
   labs(
     x = "Global LGI",
     y = "Brain Volume"
@@ -786,11 +816,17 @@ plot_lgi_vol_tertile <-
   theme_linedraw() +
   theme(legend.position = "bottom")
 
-plot_lgi_vol_tertile
+plot_lgi_vol_tertile +
+  scale_group(theme = "light")
+
+plot_lgi_vol_tertile +
+  scale_group(theme = "dark") +
+  theme_dark
 ```
 
 ```{r}
 #| label: demos-table-tertile
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_demo_tertile <-
   demo |>
   left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
@@ -873,6 +909,8 @@ Local Gyrification Index (LGI) is a measure of cortical gyrification. Prior to c
 
 ```{r}
 #| label: surface-metrics-comparison
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 #| fig-height: 8
 data_metrics <-
   inner_join(
@@ -940,8 +978,7 @@ plot_metrics <-
   scale_y_continuous(
     labels = scales::label_number(scale_cut = scales::cut_short_scale())
   ) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Trajectories of Surface Metrics",
     x = "Age",
@@ -951,10 +988,16 @@ plot_metrics <-
   theme(legend.position = "bottom")
 
 plot_metrics
+
+plot_metrics +
+  theme_dark
 ```
 
 ```{r}
 #| label: surface-metrics-correlation
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
+#| out-width: "auto"
 #| test: {method: lme, dv: [area, lgi, thickness, volume], iv: [area, lgi, thickness, volume], random: bblid}
 #| control: {method: residual, variables: [s(age), sex]}
 #| scale: global
@@ -1085,6 +1128,9 @@ plot_global_surface <-
   theme_linedraw()
 
 plot_global_surface
+
+plot_global_surface +
+  theme_dark
 ```
 
 ## Relationship Between LGI and Volume
@@ -1095,6 +1141,8 @@ There is a significant positive correlation between Global LGI and Brain Parench
 
 ```{r}
 #| label: lgi-volume-global
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 #| test: {method: lme, dv: lgi, iv: volume, random: bblid}
 #| control: {method: residual, variables: [s(age), sex]}
 #| scale: global
@@ -1173,6 +1221,10 @@ plot_lgi_volume_global <-
   theme_linedraw()
 
 plot_lgi_volume_global
+
+plot_lgi_volume_global +
+  scale_color_manual(values = colors_dx_3, na.value = "grey65") +
+  theme_dark
 ```
 
 ### Regional LGI vs Volume
@@ -1182,7 +1234,8 @@ Gyrification was significantly positively associated with volume in 66 of 68 cor
 ::: {.collapsible-table data-rows="5"}
 
 ```{r}
-#| label: lgi-volume-regional
+#| label: lgi-volume-regional-table
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: correlation, variables: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: region
@@ -1260,7 +1313,16 @@ results_lgi_volume <-
   )
 
 results_lgi_volume
+```
 
+```{r}
+#| label: lgi-volume-regional-plot
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
+#| out-width: "auto"
+#| test: {method: correlation, variables: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: region
 beta_max_lgi_volume <-
   test_lgi_volume |>
   filter(p_fdr < 0.05) |>
@@ -1284,20 +1346,34 @@ plot_lgi_volume <-
     mapping = aes(fill = beta),
     position = position_brain(view ~ hemi)
   ) +
+  labs(
+    title = "Regional Associations Between LGI and Volume",
+    caption = "Only associations with pFDR < 0.05 are shown.",
+    fill = "\u03b2"
+  ) 
+
+plot_lgi_volume +
   scale_fill_scico(
     palette = "bam",
     midpoint = 0,
     limits = c(-beta_max_lgi_volume, beta_max_lgi_volume)
   ) +
-  labs(
-    title = "Regional Associations Between LGI and Volume",
-    caption = "Only associations with pFDR < 0.05 are shown.",
-    fill = "\u03b2"
-  ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
 
-plot_lgi_volume
+plot_lgi_volume +
+  scale_fill_scico(
+    palette = "vanimo",
+    midpoint = 0,
+    limits = c(-beta_max_lgi_volume, beta_max_lgi_volume),
+    na.value = "grey65"
+  ) +
+  theme_void() +
+  theme(
+    plot.caption = element_text(hjust = 0),
+    text = element_text(color = "#FFFFFF"),
+    plot.background = element_rect(fill = "#222222", color = NA)
+  )
 ```
 
 :::
@@ -1311,7 +1387,8 @@ In the mixed effect model `psychosis ~ lgi + volume`, when controlling for age a
 ::: {.collapsible-table data-rows="5"}
 
 ```{r}
-#| label: lgi-psy-regional-factor
+#| label: lgi-psy-regional-factor-table
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lme, dv: [psychosis positive, psychosis negative], iv: [lgi, volume], random: bblid}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: region
@@ -1402,7 +1479,15 @@ results_lgi_psy_regional <-
   )
 
 results_lgi_psy_regional
+```
 
+```{r}
+#| label: lgi-psy-regional-factor-plot
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
+#| test: {method: lme, dv: [psychosis positive, psychosis negative], iv: [lgi, volume], random: bblid}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: region
 beta_max_lgi_psy_regional <-
   test_lgi_psy_regional |>
   filter(term == "volume", factor == "Psychosis Negative", p_fdr < 0.05) |>
@@ -1427,20 +1512,34 @@ plot_lgi_psy_regional <-
     mapping = aes(fill = beta),
     position = position_brain(view ~ hemi)
   ) +
+  labs(
+    title = "Effect of Regional Volume on Psychosis Negative",
+    caption = "Controlling for Age, Sex, and LGI",
+    fill = "\u03b2"
+  )
+
+plot_lgi_psy_regional +
   scale_fill_scico(
     palette = "bam",
     midpoint = 0,
     limits = c(-beta_max_lgi_psy_regional, beta_max_lgi_psy_regional)
   ) +
-  labs(
-    title = "Effect of Regional Volume on Psychosis Negative",
-    caption = "Controlling for Age, Sex, and LGI",
-    fill = "\u03b2"
-  ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
 
-plot_lgi_psy_regional
+plot_lgi_psy_regional +
+  scale_fill_scico(
+    palette = "vanimo",
+    midpoint = 0,
+    limits = c(-beta_max_lgi_psy_regional, beta_max_lgi_psy_regional),
+    na.value = "grey65"
+  ) +
+  theme_void() +
+  theme(
+    plot.caption = element_text(hjust = 0),
+    text = element_text(color = "#FFFFFF"),
+    plot.background = element_rect(fill = "#222222", color = NA)
+  )
 ```
 
 :::
@@ -1450,35 +1549,50 @@ plot_lgi_psy_regional
 No lobes were found where gyrification or volume were significantly associated with psychosis factors in the full sample when controlling for age and sex.
 
 ```{r}
-#| label: lgi-lobular-exploratory
+#| label: lobular-lgi-exploratory
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 #| scale: lobe
 plot_lgi_lobe <-
   ggplot(
     data = imaging_lobe,
     mapping = aes(x = lobe, y = lgi)
   ) +
-  geom_boxplot() +
+  geom_boxplot(fill = NA) +
   labs(title = "Distribution of Gyrification by Lobe", x = "Lobe", y = "Gyrification") +
   theme_linedraw()
 
 plot_lgi_lobe
 
+plot_lgi_lobe +
+  theme_dark
+```
+
+```{r}
+#| label: lobular-volume-exploratory
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
+#| scale: lobe
 plot_volume_lobe <-
   ggplot(
     data = imaging_lobe,
     mapping = aes(x = lobe, y = volume)
   ) +
-  geom_boxplot() +
+  geom_boxplot(fill = NA) +
   labs(title = "Distribution of Volume by Lobe", x = "Lobe", y = "Volume (mm\u00b3)") +
   theme_linedraw()
 
 plot_volume_lobe
+
+plot_volume_lobe +
+  theme_dark
 ```
 
 ::: {.collapsible-table data-rows="5"}
 
 ```{r}
 #| label: lgi-psy-lobular-factor
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: lgi}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: lobe
@@ -1563,7 +1677,6 @@ results_lgi_psy_lobular
 
 :::
 
-::: {.content-visible when-profile="archive"}
 
 ### Psychosis Factors vs Regional Gyrification Factors
 
@@ -1571,7 +1684,8 @@ An initial scree plot of regional LGI measures revealed a dominant first factor,
 
 ```{r}
 #| label: lgi-factor-analysis
-#| eval: !expr quarto_profile("archive")
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
 #| control: {method: residual, variables: [age, sex]}
 imaging_wide <-
   inner_join(
@@ -1600,6 +1714,18 @@ imaging_wide |>
   select(-bblid, -scanid) |>
   scree(factors = TRUE)
 
+imaging_wide |>
+  select(-bblid, -scanid) |>
+  scree(factors = TRUE)
+
+par(old_par)
+```
+
+```{r}
+#| label: lgi-factor-analysis-2
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
+#| control: {method: residual, variables: [age, sex]}
 regional_lgi_residuals <-
   demo |>
   inner_join(
@@ -1633,6 +1759,17 @@ regional_lgi_residuals |>
   select(-bblid, -scanid) |>
   scree(factors = TRUE)
 
+regional_lgi_residuals |>
+  select(-bblid, -scanid) |>
+  scree(factors = TRUE)
+
+par(old_par)
+```
+
+```{r}
+#| label: lgi-factor-analysis-3
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| control: {method: residual, variables: [age, sex]}
 n_factors <- 9
 
 fa_lgi <-
@@ -1663,7 +1800,13 @@ results_factor_determinacy <-
   kbl(digits = c(NA, 3))
 
 results_factor_determinacy
+```
 
+```{r}
+#| label: lgi-factor-analysis-4
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
+#| renderings: [light, dark]
+#| control: {method: residual, variables: [age, sex]}
 loadings_lgi <- fa_lgi$loadings |>
   unclass() |>
   as_tibble(rownames = "roi") |>
@@ -1691,14 +1834,21 @@ plot_loadings <- ggplot() +
     mapping = aes(fill = loading),
     position = position_brain(view ~ hemi)
   ) +
-  facet_wrap(~ factor, ncol = 4, nrow = 2) +
+  facet_wrap(~ factor, ncol = 4, nrow = 2)
+
+plot_loadings +
   scale_fill_scico(palette = "bam", midpoint = 0, limits = c(-1, 1)) +
   theme_void()
 
-plot_loadings
+plot_loadings +
+  scale_fill_scico(palette = "vanimo", midpoint = 0, limits = c(-1, 1), na.value = "grey65") +
+  theme_void() +
+  theme(
+    plot.caption = element_text(hjust = 0),
+    text = element_text(color = "#FFFFFF"),
+    plot.background = element_rect(fill = "#222222", color = NA)
+  )
 ```
-
-:::
 
 ### Differences in Regional Gyrification and Volume between PS and TD
 
@@ -1707,7 +1857,7 @@ LGI is significantly lower in those with psychosis, relative to controls, in 6 o
 ::: {.collapsible-table data-rows="5"}
 
 ```{r}
-#| label: lgi-psy-regional-goa
+#| label: lgi-psy-regional-goa-table
 #| test: {method: t-test, variable: lgi, groups: [dxpmrv7_td, dxpmrv7_ps]}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: region
@@ -1814,7 +1964,16 @@ results_regional_psy <-
   )
 
 results_regional_psy
+```
 
+:::
+
+```{r}
+#| label: lgi-psy-regional-goa-plot
+#| renderings: [light, dark]
+#| test: {method: t-test, variable: lgi, groups: [dxpmrv7_td, dxpmrv7_ps]}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: region
 beta_max_regional_psy <-
   test_regional_psy |>
   filter(p_fdr < 0.05) |>
@@ -1840,23 +1999,35 @@ plot_regional_psy <-
     position = position_brain(view ~ hemi)
   ) +
   facet_wrap(~ dv) +
+  labs(
+    title = "Regional Differences in Surface Metrics Between TD and PS",
+    caption = "Only differences with pFDR < 0.05 are shown.",
+    fill = "\u03b2 (PS - TD)"
+  )
+
+plot_regional_psy +
   scale_fill_scico(
     palette = "bam",
     midpoint = 0,
     limits = c(-beta_max_regional_psy, beta_max_regional_psy)
   ) +
-  labs(
-    title = "Regional Differences in Surface Metrics Between TD and PS",
-    caption = "Only differences with pFDR < 0.05 are shown.",
-    fill = "\u03b2 (PS - TD)"
-  ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
 
-plot_regional_psy
+plot_regional_psy +
+  scale_fill_scico(
+    palette = "vanimo",
+    midpoint = 0,
+    limits = c(-beta_max_regional_psy, beta_max_regional_psy),
+    na.value = "grey65"
+  ) +
+  theme_void() +
+  theme(
+    plot.caption = element_text(hjust = 0),
+    text = element_text(color = "#FFFFFF"),
+    plot.background = element_rect(fill = "#222222", color = NA)
+  )
 ```
-
-:::
 
 # Psychopathology (Factor Scores)
 
@@ -1864,6 +2035,7 @@ General psychopathology showed a significant negative correlation with Global LG
 
 ```{r}
 #| label: clinical-factors-raw
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lme, dv: [general p, adhd, depression, mania, psychosis positive, psychosis negative], iv: lgi, random: bblid}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -1987,6 +2159,7 @@ WIthin PS participants, it wsa round that negative psychosis symptoms become str
 
 ```{r}
 #| label: clinical-factors-trajectories
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| sample: PS participants
 data_psy_traj <-
   demo |>
@@ -2056,8 +2229,7 @@ plot_psy_traj <-
   ) +
   geom_line(data = prediction_psy_traj, linewidth = 0.75) +
   facet_wrap(~ factor) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Trajectories of Psychosis Factor Scores in PS Participants",
     x = "Age",
@@ -2076,6 +2248,7 @@ At the category level, participants with behavior disorders had significantly lo
 
 ```{r}
 #| label: comorbidities
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 comorbid <-
   demo |>
   inner_join(
@@ -2120,6 +2293,7 @@ plot_comorbid
 
 ```{r}
 #| label: lgi-goa-cat
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: smry_cat_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2266,6 +2440,7 @@ plot_lgi_goa_cat
 
 ```{r}
 #| label: lgi-goa-dis
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: smry_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2354,6 +2529,7 @@ labeller_lgi_goa_dis <-
 
 ```{r}
 #| label: lgi-goa-anx
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: goa anx disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2432,6 +2608,7 @@ plot_lgi_goa_anx
 
 ```{r}
 #| label: lgi-goa-beh
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: goa beh disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2510,6 +2687,7 @@ plot_lgi_goa_beh
 
 ```{r}
 #| label: lgi-goa-dis-white
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: smry_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2666,6 +2844,7 @@ plot_lgi_goa_beh_white
 
 ```{r}
 #| label: lgi-goa-dis-black
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: smry_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2822,6 +3001,7 @@ plot_lgi_goa_beh_black
 
 ```{r}
 #| label: lgi-goa-eat
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: goa eat disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2900,6 +3080,7 @@ plot_lgi_goa_eat
 
 ```{r}
 #| label: lgi-goa-mood
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: goa mood disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -2978,6 +3159,7 @@ plot_lgi_goa_mood
 
 ```{r}
 #| label: lgi-goa-psy
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: t-test, variable: lgi, group across: goa psy disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
@@ -3062,6 +3244,7 @@ Global LGI is significantly positvely associated with CNB accuracy in all domain
 
 ```{r}
 #| label: lgi-cnb-full
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lme, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi, random: bblid}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
@@ -3134,6 +3317,7 @@ test_lgi_cnb <-
 
 ```{r}
 #| label: lgi-cnb-full-acc
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: lgi}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
@@ -3205,6 +3389,7 @@ plot_lgi_cnb_acc
 
 ```{r}
 #| label: lgi-cnb-full-spd
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
@@ -3278,6 +3463,7 @@ Global LGI is significantly positvely associated with CNB accuracy in all domain
 
 ```{r}
 #| label: lgi-cnb-full-no-vol
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
 #| control: {method: residual, variables: [age, sex, volume]}
 #| sample: full sample
@@ -3354,6 +3540,7 @@ test_lgi_cnb_no_vol <-
 
 ```{r}
 #| label: cnb-lgi-heatmap
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
 #| control: {method: residual, variables: [age, sex, volume]}
 #| sample: full sample
@@ -3419,6 +3606,7 @@ plot_cnb_lgi_heatmap
 
 ```{r}
 #| label: lgi-cnb-full-no-vol-acc
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: lgi}
 #| control: {method: residual, variables: [age, sex, volume]}
 #| sample: full sample
@@ -3491,6 +3679,7 @@ plot_lgi_cnb_no_vol_acc
 
 ```{r}
 #| label: lgi-cnb-full-no-vol-spd
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
 #| control: {method: residual, variables: [age, sex, volume]}
 #| sample: full sample
@@ -3565,6 +3754,7 @@ To investigate the relative impacts of gyrification and volume on cognition, a m
 
 ```{r}
 #| label: cnb-lgi-vol
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
@@ -3672,6 +3862,7 @@ test_lgi_cnb_lv <-
 
 ```{r}
 #| label: cnb-lgi-vol-acc
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
@@ -3825,6 +4016,7 @@ plot_cnb_vol_lgi_acc
 
 ```{r}
 #| label: cnb-lgi-vol-spd
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: full sample
@@ -3980,6 +4172,7 @@ Gyrification is not significantly associated with CNB accuracy in the clean subs
 
 ```{r}
 #| label: lgi-cnb-clean
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, motor], iv: lgi}
 #| control: {method: residual, variables: [age, sex]}
 #| sample: clean subsample
@@ -4114,6 +4307,7 @@ plot_lgi_cnb_clean
 
 ```{r}
 #| label: cnb-profiles
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: anova, dv: [overall, executive, memory, complex, social], groups: lgi-volume tertile groups}
 #| control: {method: residual, variables: [age, sex], sample: full sample}
 #| sample: tertile groups
@@ -4255,6 +4449,7 @@ sig_tertile_cnb <-
 
 ```{r}
 #| label: cnb-profiles-accuracy
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: anova, dv: [overall, executive, memory, complex, social], groups: lgi-volume tertile groups}
 #| control: {method: residual, variables: [age, sex], sample: full sample}
 #| sample: tertile groups
@@ -4303,7 +4498,7 @@ plot_omnibus_tertile_cnb_acc <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_acc[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
+  scale_group() +
   labs(x = "Domain", y = "Accuracy") +
   theme_linedraw()
 
@@ -4357,8 +4552,7 @@ plot_posthoc_tertile_cnb_acc <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_acc[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
-  fill_scale_group +
+  scale_group() +
   labs(x = "Domain", y = "Accuracy") +
   theme_linedraw()
 
@@ -4373,6 +4567,7 @@ plot_posthoc_tertile_cnb_acc
 
 ```{r}
 #| label: cnb-profiles-speed
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 #| test: {method: anova, dv: [overall, executive, memory, complex, social], groups: lgi-volume tertile groups}
 #| control: {method: residual, variables: [age, sex], sample: full sample}
 #| sample: tertile groups
@@ -4421,7 +4616,7 @@ plot_omnibus_tertile_cnb_spd <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_spd[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
+  scale_group() +
   labs(x = "Domain", y = "Speed") +
   theme_linedraw()
 
@@ -4475,8 +4670,7 @@ plot_posthoc_tertile_cnb_spd <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_spd[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
-  fill_scale_group +
+  scale_group() +
   labs(x = "Domain", y = "Speed") +
   theme_linedraw()
 
@@ -4502,6 +4696,7 @@ Global LGI was significantly negatively associated with age, with evidence that 
 
 ```{r}
 #| label: lgi-age-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_age <-
   inner_join(
     demo,
@@ -4574,6 +4769,7 @@ aic_lgi_age
 
 ```{r}
 #| label: lgi-age-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_age <- gamm(
   lgi ~ s(age),
   random = list(bblid = ~ 1),
@@ -4590,6 +4786,7 @@ gam.check(model_lgi_age$gam)
 
 ```{r}
 #| label: lgi-age-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_age$gam)
 summary(model_lgi_age$lme)
 
@@ -4634,6 +4831,7 @@ Global LGI differed significantly between diagnosic groups ($F(3, 1359) = 7.6876
 
 ```{r}
 #| label: lgi-dx-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_dx <-
   inner_join(
     dx,
@@ -4651,6 +4849,7 @@ data_lgi_dx <-
 
 ```{r}
 #| label: lgi-dx-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_dx <- lme(
   lgi ~ dx,
   random = ~ 1 | bblid,
@@ -4668,6 +4867,7 @@ qqnorm(model_lgi_dx)
 
 ```{r}
 #| label: lgi-dx-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_dx)
 anova(model_lgi_dx)
 r2_nakagawa(model_lgi_dx)
@@ -4740,6 +4940,7 @@ Global LGI was significantly positively associated with SES, with higher SES ass
 
 ```{r}
 #| label: lgi-ses-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_ses <-
   inner_join(
     env,
@@ -4812,6 +5013,7 @@ aic_lgi_ses
 
 ```{r}
 #| label: lgi-ses-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_ses <- gamm(
   lgi ~ ses,
   random = list(bblid = ~ 1),
@@ -4828,6 +5030,7 @@ gam.check(model_lgi_ses$gam)
 
 ```{r}
 #| label: lgi-ses-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_ses$gam)
 summary(model_lgi_ses$lme)
 
@@ -4872,6 +5075,7 @@ Global LGI differed significantly between sexes, with females exhibiting lower g
 
 ```{r}
 #| label: lgi-sex-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_sex <-
   inner_join(
     demo,
@@ -4887,6 +5091,7 @@ data_lgi_sex <-
 
 ```{r}
 #| label: lgi-sex-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_sex <- gamm(
   lgi ~ sex,
   random = list(bblid = ~ 1),
@@ -4903,6 +5108,7 @@ gam.check(model_lgi_sex$gam)
 
 ```{r}
 #| label: lgi-sex-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_sex$gam)
 summary(model_lgi_sex$lme)
 
@@ -4944,8 +5150,7 @@ plot_lgi_sex <-
     inherit.aes = FALSE,
     linewidth = 0.75
   ) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Differences in Global LGI between Sexes",
     x = "Sex",
@@ -4974,6 +5179,7 @@ Global LGI was significantly negatively associated with trauma exposure ($\beta 
 
 ```{r}
 #| label: lgi-trauma-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_trauma <-
   inner_join(
     env,
@@ -5046,6 +5252,7 @@ aic_lgi_trauma
 
 ```{r}
 #| label: lgi-trauma-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_trauma <- gamm(
   lgi ~ trauma,
   random = list(bblid = ~ 1),
@@ -5062,6 +5269,7 @@ gam.check(model_lgi_trauma$gam)
 
 ```{r}
 #| label: lgi-trauma-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_trauma$gam)
 summary(model_lgi_trauma$lme)
 
@@ -5125,6 +5333,7 @@ Age differed significantly across diagnostic groups. When modeled together, glob
 
 ```{r}
 #| label: lgi-age-dx-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_age_dx <-
   demo |>
   inner_join(
@@ -5154,6 +5363,7 @@ Age differed significantly across diagnostic groups ($F = 28.473$, $p < 0.001$).
 
 ```{r}
 #| label: lgi-age-dx-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_age_dx <- lme(
   age ~ dx,
   random = ~ 1 | bblid,
@@ -5303,6 +5513,7 @@ aic_lgi_age_dx
 
 ```{r}
 #| label: lgi-age-dx-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_age_dx <- gamm(
   lgi ~ s(age, by = dx) + dx,
   random = list(bblid = ~ 1),
@@ -5319,6 +5530,7 @@ gam.check(model_lgi_age_dx$gam)
 
 ```{r}
 #| label: lgi-age-dx-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_age_dx$gam)
 summary(model_lgi_age_dx$lme)
 
@@ -5382,6 +5594,7 @@ Age and SES were not significantly correlated. When modeled together, age showed
 
 ```{r}
 #| label: lgi-age-ses-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_age_ses <-
   demo |>
   inner_join(
@@ -5401,6 +5614,7 @@ data_lgi_age_ses <-
 
 ```{r}
 #| label: lgi-age-ses-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 test_age_ses <-
   lme(age ~ ses, random = ~ 1 | bblid, data = data_lgi_age_ses) |>
   broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
@@ -5529,6 +5743,7 @@ aic_lgi_age_ses
 
 ```{r}
 #| label: lgi-age-ses-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_age_ses <- gamm(
   lgi ~ s(age) + ses,
   random = list(bblid = ~ 1),
@@ -5545,6 +5760,7 @@ gam.check(model_lgi_age_ses$gam)
 
 ```{r}
 #| label: lgi-age-ses-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_age_ses$gam)
 summary(model_lgi_age_ses$lme)
 
@@ -5695,6 +5911,7 @@ Age differed significantly by sex, with females being slightly older than males 
 
 ```{r}
 #| label: lgi-age-sex-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_age_sex <-
   inner_join(
     demo,
@@ -5716,6 +5933,7 @@ data_lgi_age_sex <-
 
 ```{r}
 #| label: lgi-age-sex-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 test_age_sex <-
   lme(age ~ sex, random = ~ 1 | bblid, data = data_lgi_age_sex) |>
   broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
@@ -5742,8 +5960,7 @@ plot_age_sex <-
   ) +
   geom_histogram(position = "identity", binwidth = 1, alpha = 0.5) +
   theme_linedraw() +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(title = "Age Distribution by Sex", x = "Age", y = "Count")
 
 plot_age_sex
@@ -5832,6 +6049,7 @@ aic_lgi_age_sex
 
 ```{r}
 #| label: lgi-age-sex-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_age_sex <- gamm(
   lgi ~ s(age, by = sex) + sex,
   random = list(bblid = ~ 1),
@@ -5848,6 +6066,7 @@ gam.check(model_lgi_age_sex$gam)
 
 ```{r}
 #| label: lgi-age-sex-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_age_sex$gam)
 summary(model_lgi_age_sex$lme)
 
@@ -5872,8 +6091,7 @@ plot_lgi_age_sex <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_age_sex, linewidth = 0.75) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "LGI Developmental Trajectories by Sex",
     subtitle = model_lgi_age_sex |>
@@ -5897,6 +6115,7 @@ Age and trauma exposure were significantly positively correlated. When modeled t
 
 ```{r}
 #| label: lgi-age-trauma-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_age_trauma <-
   demo |>
   inner_join(
@@ -5916,6 +6135,7 @@ data_lgi_age_trauma <-
 
 ```{r}
 #| label: lgi-age-trauma-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 test_age_trauma <- lm(
   trauma ~ age,
   data = data_lgi_age_trauma |>
@@ -6105,6 +6325,7 @@ aic_lgi_age_trauma
 
 ```{r}
 #| label: lgi-age-trauma-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_age_trauma <- gamm(
   lgi ~ s(age) + trauma,
   random = list(bblid = ~ 1),
@@ -6121,6 +6342,7 @@ gam.check(model_lgi_age_trauma$gam)
 
 ```{r}
 #| label: lgi-age-trauma-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_age_trauma$gam)
 summary(model_lgi_age_trauma$lme)
 
@@ -6287,6 +6509,7 @@ SES differed significantly by sex, with males having higher SES than females on 
 
 ```{r}
 #| label: lgi-ses-sex-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_ses_sex <-
   demo |>
   inner_join(
@@ -6309,6 +6532,7 @@ data_lgi_ses_sex <-
 
 ```{r}
 #| label: lgi-ses-sex-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 test_ses_sex <-
   lm(
     ses ~ sex,
@@ -6340,8 +6564,7 @@ plot_ses_sex <-
   ) +
   geom_histogram(position = "identity", binwidth = 0.2, alpha = 0.5) +
   theme_linedraw() +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(title = "SES Distribution by Sex", x = "SES", y = "Count")
 
 plot_ses_sex
@@ -6484,6 +6707,7 @@ aic_lgi_ses_sex
 
 ```{r}
 #| label: lgi-ses-sex-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_ses_sex <- gamm(
   lgi ~ ses + sex,
   random = list(bblid = ~ 1),
@@ -6500,6 +6724,7 @@ gam.check(model_lgi_ses_sex$gam)
 
 ```{r}
 #| label: lgi-ses-sex-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_ses_sex$gam)
 summary(model_lgi_ses_sex$lme)
 
@@ -6537,8 +6762,7 @@ plot_lgi_ses_sex <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_ses_sex, linewidth = 0.75) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "SES LGI Relationship by Sex",
     subtitle = model_lgi_ses_sex |>
@@ -6562,6 +6786,7 @@ SES and trauma exposure were significantly negatively correlated. When modeled t
 
 ```{r}
 #| label: lgi-ses-trauma-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_ses_trauma <-
   global_lgi |>
   inner_join(env, by = join_by(bblid), relationship = "many-to-one") |>
@@ -6579,6 +6804,7 @@ data_lgi_ses_trauma <-
 
 ```{r}
 #| label: lgi-ses-trauma-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 test_ses_trauma <- lm(
   trauma ~ ses,
   data = data_lgi_ses_trauma |>
@@ -6749,6 +6975,7 @@ aic_lgi_ses_trauma
 
 ```{r}
 #| label: lgi-ses-trauma-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_ses_trauma <- gamm(
   lgi ~ ses + trauma,
   random = list(bblid = ~ 1),
@@ -6765,6 +6992,7 @@ gam.check(model_lgi_ses_trauma$gam)
 
 ```{r}
 #| label: lgi-ses-trauma-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_ses_trauma$gam)
 summary(model_lgi_ses_trauma$lme)
 
@@ -6933,6 +7161,7 @@ Trauma exposure did not differ significantly between females and males. When mod
 
 ```{r}
 #| label: lgi-sex-trauma-data
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 data_lgi_sex_trauma <-
   demo |>
   inner_join(global_lgi, by = join_by(bblid, scanid), relationship = "one-to-one") |>
@@ -6951,6 +7180,7 @@ data_lgi_sex_trauma <-
 
 ```{r}
 #| label: lgi-sex-trauma-test
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 test_sex_trauma <-
   lm(
     trauma ~ sex,
@@ -7094,6 +7324,7 @@ aic_lgi_sex_trauma
 
 ```{r}
 #| label: lgi-sex-trauma-final
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 model_lgi_sex_trauma <- gamm(
   lgi ~ sex + trauma,
   random = list(bblid = ~ 1),
@@ -7110,6 +7341,7 @@ gam.check(model_lgi_sex_trauma$gam)
 
 ```{r}
 #| label: lgi-sex-trauma-results
+#| eval: !expr quarto_profile("archive") || quarto_profile("presentation")
 summary(model_lgi_sex_trauma$gam)
 summary(model_lgi_sex_trauma$lme)
 
@@ -7152,8 +7384,7 @@ plot_lgi_sex_trauma <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_sex_trauma, linewidth = 0.75) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Trauma LGI Relationship by Sex",
     subtitle = model_lgi_sex_trauma |>
