@@ -3,3 +3,4 @@
 *.rmarkdown
 *_files/
 .vdoc.*.r
+**/*.quarto_ipynb

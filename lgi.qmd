@@ -31,6 +31,7 @@ library(withr)
 library(performance)
 library(shadowtext)
 library(scico)
+library(ggalluvial)
 
 # Source
 source("R/mapping.R")
@@ -502,80 +503,135 @@ goassess_category <-
 
 The following analyses use the ExtraLong imaging sample.
 
-## Subsample
+```{r}
+#| label: demos-table-helpers
+demo_full <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  demo_summarize(group = "Full Sample")
 
-The "Clean Subsample" consists of people where imaging data is available, who did not endorse any trauma exposures, who reported their race as "White", and who are Typically Developing according to `dxpmrv7`. Within each sex, the 25 eligible individuals with brain parenchymal volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the full sample were selected.
+row_hierarchy <-
+  demo_full |>
+  mutate(
+    Category = c(
+      "age",
+      "n", "n",
+      "sex", "sex",
+      "dx", "dx", "dx",
+      "env", "env",
+      "race", "race", "race"
+    ),
+    row_number = row_number()
+  ) |>
+  summarise(
+    start = min(row_number),
+    end = max(row_number),
+    .by = Category
+  ) |>
+  filter(start != end)
+```
+
+## Cross Sectional Sample
 
 ```{r}
-#| label: subsample-clean
-clean_subsample <-
+#| label: sample-cross-select
+cross_sectional <-
   demo |>
-  full_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
-  full_join(
-    global_volume,
-    by = join_by(bblid, scanid),
+  slice_min(age, by = bblid) |>
+  select(bblid, scanid)
+```
+
+```{r}
+#| label: sample-cross-kable
+demo_cross <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
+  demo_summarize(group = "Cross Sectional Sample")
+
+demo_table_cross <-
+  inner_join(
+    demo_full,
+    demo_cross,
+    by = join_by(char),
     relationship = "one-to-one"
-  ) |>
-  drop_na(volume) |>
-  mutate(volume_median = median(volume), .by = sex) |>
-  semi_join(drop_na(global_lgi), by = join_by(bblid, scanid)) |>
-  semi_join(filter(env, trauma == 0), by = join_by(bblid)) |>
-  filter(race == "White", dx_3 == "TD") |>
-  slice_min(
-    abs(volume - volume_median),
-    n = 1,
-    with_ties = FALSE,
-    by = bblid
-  ) |>
-  slice_min(abs(volume - volume_median), n = 25, with_ties = FALSE, by = sex) |>
-  select(bblid, scanid) |>
-  arrange(bblid, scanid)
+  )
+
+demo_kable_cross <-
+  demo_table_cross |>
+  kbl(
+    col.names = str_replace(names(demo_table_cross), "char", ""),
+    align = "lccc",
+    caption = "ExtraLong Imaging Sample Demographics",
+  )
+
+for (i in seq_len(nrow(row_hierarchy))) {
+  demo_kable_cross <- demo_kable_cross |>
+    group_rows(
+      group = row_hierarchy$Category[i],
+      start_row = row_hierarchy$start[i],
+      end_row = row_hierarchy$end[i]
+    )
+}
+
+demo_kable_cross
 ```
 
-::: {.content-visible when-profile="archive"}
-
-## Sensitivity Analysis by Race
+## Longitudinal Sample
 
 ```{r}
-#| label: subsample-race
-black_participants <-
+#| label: sample-long-select
+longitudinal <-
   demo |>
-  filter(race == "Black") |>
-  select(bblid) |>
-  distinct() |>
-  arrange(bblid)
-
-white_participants <-
-  demo |>
-  filter(race == "White") |>
-  select(bblid) |>
-  distinct() |>
-  arrange(bblid)
+  filter(n() >= 2, .by = bblid) |>
+  select(bblid)
 ```
 
-:::
+```{r}
+#| label: sample-long-kable
+demo_long <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  semi_join(longitudinal, by = join_by(bblid)) |>
+  demo_summarize(group = "Longitudinal Sample")
 
-## Timepoints
+demo_table_long <-
+  inner_join(
+    demo_full,
+    demo_long,
+    by = join_by(char),
+    relationship = "one-to-one"
+  )
+
+demo_kable_long <-
+  demo_table_long |>
+  kbl(
+    col.names = str_replace(names(demo_table_long), "char", ""),
+    align = "lccc",
+    caption = "ExtraLong Imaging Sample Demographics",
+  )
+
+for (i in seq_len(nrow(row_hierarchy))) {
+  demo_kable_long <- demo_kable_long |>
+    group_rows(
+      group = row_hierarchy$Category[i],
+      start_row = row_hierarchy$start[i],
+      end_row = row_hierarchy$end[i]
+    )
+}
+
+demo_kable_long
+```
 
 ```{r}
-#| label: timepoints
-plot_timepoints_1 <-
+#| label: sample-long-timepoints-n
+plot_timepoints <-
   ggplot(
     data = demo |>
-      mutate(time_point = dense_rank(scanid), .by = bblid),
-    mapping = aes(x = time_point)
-  ) +
-  geom_histogram(binwidth = 1, boundary = 0.5) +
-  labs(
-    title = "Does this Participant have Timepoint n?",
-    x = "Time Point",
-    y = "Count"
-  ) +
-  theme_linedraw()
-
-plot_timepoints_2 <-
-  ggplot(
-    data = demo |>
+      semi_join(longitudinal, by = join_by(bblid)) |>
       summarize(time_point = n(), .by = bblid),
     mapping = aes(x = time_point)
   ) +
@@ -587,9 +643,15 @@ plot_timepoints_2 <-
   ) +
   theme_linedraw()
 
+plot_timepoints
+```
+
+```{r}
+#| label: sample-long-timepoints-inter
 plot_inter_timepoint <-
   ggplot(
     data = demo |>
+      semi_join(longitudinal, by = join_by(bblid)) |>
       arrange(bblid, age) |>
       mutate(age_diff = age - lag(age), .by = bblid) |>
       filter(!is.na(age_diff)),
@@ -603,20 +665,16 @@ plot_inter_timepoint <-
   ) +
   theme_linedraw()
 
-plot_timepoints_1
-plot_timepoints_2
 plot_inter_timepoint
 ```
 
-## Cleveland
-
 ```{r}
-#| label: cleveland-plot
-#| fig-height: 8
+#| label: sample-long-cleveland
 color_seed <- 19104
 
 data_cleveland <-
   demo |>
+  semi_join(longitudinal, by = join_by(bblid)) |>
   mutate(
     n = n(),
     age_min = min(age),
@@ -661,16 +719,155 @@ plot_cleveland <-
 plot_cleveland
 ```
 
-## Demographics
+```{r}
+#| label: sample-long-alluvial-color-cross
+data_alluvial <-
+  full_join(
+    demo,
+    dx,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  semi_join(longitudinal, by = join_by(bblid)) |>
+  rename(dx = dx_3) |>
+  mutate(
+    timepoint = row_number(age),
+    dx = fct_na_value_to_level(dx, "UNK"),
+    .by = bblid
+  ) |>
+  filter(timepoint <= 5) |>
+  mutate(
+    group = factor(
+      case_when(
+        all(dx %in% c("TD", "UNK")) ~ "TD",
+        all(dx %in% c("PS", "UNK")) ~ "PS",
+        .default = "Mixed"
+      ),
+      levels = c("TD", "PS", "Mixed")
+    ),
+    .by = bblid
+  ) |>
+  select(bblid, group, timepoint, dx)
+
+plot_alluvial_cross <-
+  ggplot(
+    data = data_alluvial,
+    mapping = aes(
+      x = timepoint,
+      stratum = dx,
+      alluvium = bblid,
+      fill = dx
+    )
+  ) +
+  geom_flow(aes.flow = "forward") +
+  geom_stratum(alpha = 0) +
+  geom_text(
+    stat = "stratum",
+    aes(label = after_stat(stratum))
+  ) +
+  scale_x_continuous(breaks = scales::breaks_width(1)) +
+  color_scale_dx_3 +
+  fill_scale_dx_3 +
+  labs(
+    x = "Timepoint",
+    y = NULL,
+    title = "Longitudinal Change in Diagnostic Category"
+  ) +
+  theme_linedraw() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.x = element_blank(),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank(),
+    legend.position = "none"
+  )
+
+plot_alluvial_cross
+```
 
 ```{r}
-#| label: demos-table
-demo_full <-
-  demo |>
-  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
-  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
-  demo_summarize(group = "Overall")
+#| label: sample-long-alluvial-color-long
+result_alluvial <-
+  data_alluvial |>
+  select(bblid, group) |>
+  distinct() |>
+  summarize(n = n(), .by = group) |>
+  arrange(group) |>
+  kbl(col.names = c("Group", "n"))
 
+result_alluvial
+
+plot_alluvial_long <-
+  ggplot(
+    data = data_alluvial,
+    mapping = aes(
+      x = timepoint,
+      stratum = dx,
+      alluvium = bblid
+    )
+  ) +
+  geom_flow(mapping = aes(fill = group)) +
+  geom_stratum(alpha = 0) +
+  geom_text(
+    stat = "stratum",
+    aes(label = after_stat(stratum))
+  ) +
+  scale_x_continuous(breaks = scales::breaks_width(1)) +
+  scale_color_manual(
+    values = c("TD" = my_green, "PS" = my_red, "Mixed" = "grey65"),
+    aesthetics = c("color", "fill")
+  ) +
+  labs(
+    x = "Timepoint",
+    y = NULL,
+    title = "Longitudinal Change in Diagnostic Category"
+  ) +
+  theme_linedraw() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.x = element_blank(),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank(),
+    legend.position = "none"
+  )
+
+plot_alluvial_long
+```
+
+## Clean Subsample
+
+The "Clean Subsample" consists of people where imaging data is available, who did not endorse any trauma exposures, who reported their race as "White", and who are Typically Developing according to `dxpmrv7`. Within each sex, the 25 eligible individuals with brain parenchymal volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the full sample were selected.
+
+```{r}
+#| label: subsample-clean-define
+clean_subsample <-
+  demo |>
+  full_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  full_join(
+    global_volume,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  drop_na(volume) |>
+  mutate(volume_median = median(volume), .by = sex) |>
+  semi_join(drop_na(global_lgi), by = join_by(bblid, scanid)) |>
+  semi_join(filter(env, trauma == 0), by = join_by(bblid)) |>
+  filter(race == "White", dx_3 == "TD") |>
+  slice_min(
+    abs(volume - volume_median),
+    n = 1,
+    with_ties = FALSE,
+    by = bblid
+  ) |>
+  slice_min(abs(volume - volume_median), n = 25, with_ties = FALSE, by = sex) |>
+  select(bblid, scanid) |>
+  arrange(bblid, scanid)
+```
+
+```{r}
+#| label: subsample-clean-kable
 demo_subsample <-
   demo |>
   left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
@@ -678,7 +875,7 @@ demo_subsample <-
   semi_join(clean_subsample, by = join_by(bblid, scanid)) |>
   demo_summarize(group = "Clean Subsample")
 
-demo_table <-
+demo_table_subsample <-
   inner_join(
     demo_full,
     demo_subsample,
@@ -686,34 +883,16 @@ demo_table <-
     relationship = "one-to-one"
   )
 
-demo_kable <- demo_table |>
+demo_kable_subsample <-
+  demo_table_subsample |>
   kbl(
-    col.names = str_replace(names(demo_table), "char", ""),
+    col.names = str_replace(names(demo_table_subsample), "char", ""),
     align = "lccc",
     caption = "ExtraLong Imaging Sample Demographics",
   )
 
-row_hierarchy <- demo_table |>
-  mutate(
-    Category = c(
-      "age",
-      "n", "n",
-      "sex", "sex",
-      "dx", "dx", "dx",
-      "env", "env",
-      "race", "race", "race"
-    ),
-    row_number = row_number()
-  ) |>
-  summarise(
-    start = min(row_number),
-    end = max(row_number),
-    .by = Category
-  ) |>
-  filter(start != end)
-
 for (i in seq_len(nrow(row_hierarchy))) {
-  demo_kable <- demo_kable |>
+  demo_kable_subsample <- demo_kable_subsample |>
     group_rows(
       group = row_hierarchy$Category[i],
       start_row = row_hierarchy$start[i],
@@ -721,7 +900,75 @@ for (i in seq_len(nrow(row_hierarchy))) {
     )
 }
 
-demo_kable
+demo_kable_subsample
+```
+
+## Sensitivity Analysis by Race
+
+```{r}
+#| label: subsample-race-define
+black_participants <-
+  demo |>
+  filter(race == "Black") |>
+  select(bblid) |>
+  distinct() |>
+  arrange(bblid)
+
+white_participants <-
+  demo |>
+  filter(race == "White") |>
+  select(bblid) |>
+  distinct() |>
+  arrange(bblid)
+```
+
+```{r}
+#| label: subsample-race-kable
+demo_black <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  semi_join(black_participants, by = join_by(bblid)) |>
+  demo_summarize(group = "Black Participants")
+
+demo_white <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  semi_join(white_participants, by = join_by(bblid)) |>
+  demo_summarize(group = "White Participants")
+
+demo_table_race <-
+  demo_full |>
+  inner_join(
+    demo_black,
+    by = join_by(char),
+    relationship = "one-to-one"
+  ) |>
+  inner_join(
+    demo_white,
+    by = join_by(char),
+    relationship = "one-to-one"
+  )
+
+demo_kable_race <-
+  demo_table_race |>
+  kbl(
+    col.names = str_replace(names(demo_table_race), "char", ""),
+    align = "lccc",
+    caption = "ExtraLong Imaging Sample Demographics",
+  )
+
+for (i in seq_len(nrow(row_hierarchy))) {
+  demo_kable_race <- demo_kable_race |>
+    group_rows(
+      group = row_hierarchy$Category[i],
+      start_row = row_hierarchy$start[i],
+      end_row = row_hierarchy$end[i]
+    )
+}
+
+demo_kable_race
 ```
 
 ## LGI-Volume Tertile Groups
@@ -759,22 +1006,6 @@ data_lgi_vol_tertile <-
 
 lgi_vol_tertile_groups <- data_lgi_vol_tertile |>
   select(bblid, scanid, group)
-
-plot_lgi_vol_tertile <-
-  ggplot(
-    data = data_lgi_vol_tertile,
-    mapping = aes(x = lgi, y = volume, color = group)
-  ) +
-  geom_point(alpha = 0.75, size = 1) +
-  color_scale_group +
-  labs(
-    x = "Global LGI",
-    y = "Brain Volume"
-  ) +
-  theme_linedraw() +
-  theme(legend.position = "bottom")
-
-plot_lgi_vol_tertile
 ```
 
 ```{r}
@@ -822,35 +1053,35 @@ demo_kable_tertile <- demo_table_tertile |>
     caption = "Gyrification-Volume Tertile Groups Demographics",
   )
 
-row_hierarchy_tertile <- demo_table_tertile |>
-  mutate(
-    Category = c(
-      "age",
-      "n", "n",
-      "sex", "sex",
-      "dx", "dx", "dx",
-      "env", "env",
-      "race", "race", "race"
-    ),
-    row_number = row_number()
-  ) |>
-  summarise(
-    start = min(row_number),
-    end = max(row_number),
-    .by = Category
-  ) |>
-  filter(start != end)
 
-for (i in seq_len(nrow(row_hierarchy_tertile))) {
+for (i in seq_len(nrow(row_hierarchy))) {
   demo_kable_tertile <- demo_kable_tertile |>
     group_rows(
-      group = row_hierarchy_tertile$Category[i],
-      start_row = row_hierarchy_tertile$start[i],
-      end_row = row_hierarchy_tertile$end[i]
+      group = row_hierarchy$Category[i],
+      start_row = row_hierarchy$start[i],
+      end_row = row_hierarchy$end[i]
     )
 }
 
 demo_kable_tertile
+```
+
+```{r}
+plot_lgi_vol_tertile <-
+  ggplot(
+    data = data_lgi_vol_tertile,
+    mapping = aes(x = lgi, y = volume, color = group)
+  ) +
+  geom_point(alpha = 0.75, size = 1) +
+  color_scale_group +
+  labs(
+    x = "Global LGI",
+    y = "Brain Volume"
+  ) +
+  theme_linedraw() +
+  theme(legend.position = "bottom")
+
+plot_lgi_vol_tertile
 ```
 
 # Local Gyrification Index
@@ -1029,7 +1260,7 @@ results_global_surface <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     label = str_c(
       sprintf("\u03b2 = %.3f", estimate),
@@ -1233,7 +1464,7 @@ test_lgi_volume <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   )
 
@@ -1372,7 +1603,7 @@ test_lgi_psy_regional <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = factor
   )
@@ -1531,7 +1762,7 @@ test_lgi_psy_lobular <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = c(factor, term)
   )
@@ -1787,7 +2018,7 @@ test_regional_psy <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = dv
   )
@@ -1910,7 +2141,7 @@ test_lgi_clinical <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   )
 
@@ -2159,7 +2390,7 @@ test_lgi_goa_cat <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   )
 
@@ -2301,7 +2532,7 @@ test_lgi_goa_dis <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = category
   ) |>
@@ -2547,7 +2778,7 @@ test_lgi_goa_dis_white <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   ) |>
   select(
@@ -2703,7 +2934,7 @@ test_lgi_goa_dis_black <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   ) |>
   select(
@@ -3112,7 +3343,7 @@ test_lgi_cnb <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = measure
   )
@@ -3333,7 +3564,7 @@ test_lgi_cnb_no_vol <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = measure
   ) |>
@@ -3649,7 +3880,7 @@ test_lgi_cnb_lv <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = term
   ) |>
@@ -4031,7 +4262,7 @@ test_lgi_cnb_clean <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = measure
   )
@@ -4154,7 +4385,7 @@ test_tertile_cnb <-
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
       p_fdr < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     ),
     .by = measure
   )
@@ -4184,7 +4415,7 @@ posthoc_tertile_cnb <-
       p_tukey < 0.001 ~ "***",
       p_tukey < 0.01 ~ "**",
       p_tukey < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   ) |>
   separate_wider_delim(
@@ -5162,7 +5393,7 @@ test_age_dx <- model_age_dx |>
       p < 0.001 ~ "***",
       p < 0.01 ~ "**",
       p < 0.05 ~ "*",
-      TRUE ~ ""
+      .default = ""
     )
   ) |>
   select(contrast, b, ci, t, p, significance) |>
