@@ -25,7 +25,6 @@ library(effectsize)
 library(scales)
 library(lubridate)
 library(ggeffects)
-library(furrr)
 library(emmeans)
 library(withr)
 library(performance)
@@ -46,9 +45,6 @@ quarto_profile <- function(profile) {
 
   any(profile %in% active)
 }
-
-# Set Parallelization Strategy
-future::plan(future::multisession, workers = 4)
 
 # Define Paths
 path_new_cnb <- file.path(
@@ -320,13 +316,11 @@ cnb <-
     delim = "_",
     names = c("domain", "measure", NA)
   ) |>
+  filter(domain != "Discounting") |>
   mutate(
     domain = factor(
       str_replace(domain, "SocialCog", "Social"),
-      levels = c(
-        "Overall", "Executive", "Memory", "Complex", "Social", "Discounting",
-        "Motor"
-      )
+      levels = c("Overall", "Executive", "Memory", "Complex", "Social", "Motor")
     ),
     measure = factor(
       replace_when(
@@ -538,7 +532,7 @@ row_hierarchy <-
 #| label: sample-cross-select
 cross_sectional <-
   demo |>
-  slice_min(age, by = bblid) |>
+  slice_min(pick(age, scanid), by = bblid, with_ties = FALSE) |>
   select(bblid, scanid)
 ```
 
@@ -586,7 +580,8 @@ demo_kable_cross
 longitudinal <-
   demo |>
   filter(n() >= 2, .by = bblid) |>
-  select(bblid)
+  select(bblid) |>
+  distinct()
 ```
 
 ```{r}
@@ -748,6 +743,11 @@ data_alluvial <-
     .by = bblid
   ) |>
   select(bblid, group, timepoint, dx)
+
+long_group <- 
+  data_alluvial |>
+  select(bblid, group) |>
+  distinct()
 
 plot_alluvial_cross <-
   ggplot(
@@ -980,15 +980,11 @@ demo_kable_race
 data_lgi_vol_tertile <-
   demo |>
   inner_join(
-    global_volume,
+    global_imaging,
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
-  inner_join(
-    global_lgi,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-one"
-  ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   drop_na(bblid, scanid, lgi, volume, age, sex) |>
   mutate(
     across(
@@ -1014,7 +1010,7 @@ data_demo_tertile <-
   demo |>
   left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
   left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
-  left_join(lgi_vol_tertile_groups, by = join_by(bblid, scanid), relationship = "one-to-one")
+  inner_join(lgi_vol_tertile_groups, by = join_by(bblid, scanid), relationship = "one-to-one")
 
 demo_g1v1 <- demo_summarize(
   raw = data_demo_tertile |>
@@ -1052,7 +1048,6 @@ demo_kable_tertile <- demo_table_tertile |>
     align = "lcccc",
     caption = "Gyrification-Volume Tertile Groups Demographics",
   )
-
 
 for (i in seq_len(nrow(row_hierarchy))) {
   demo_kable_tertile <- demo_kable_tertile |>
@@ -1093,6 +1088,7 @@ Local Gyrification Index (LGI) is a measure of cortical gyrification. Prior to c
 ```{r}
 #| label: surface-metrics-comparison
 #| fig-height: 8
+#| sample: longitudinal
 data_metrics <-
   inner_join(
     demo,
@@ -1100,6 +1096,7 @@ data_metrics <-
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
+  semi_join(longitudinal, by = join_by(bblid)) |>
   pivot_longer(
     cols = c(area, lgi, thickness, volume),
     names_to = "metric",
@@ -1174,8 +1171,9 @@ plot_metrics
 
 ```{r}
 #| label: surface-metrics-correlation
-#| test: {method: lme, dv: [area, lgi, thickness, volume], iv: [area, lgi, thickness, volume], random: bblid}
+#| test: {method: correlation, variables: [area, lgi, thickness, volume]}
 #| control: {method: residual, variables: [s(age), sex]}
+#| sample: cross sectional
 #| scale: global
 surface_labels <- c(
   area = "Area",
@@ -1186,8 +1184,8 @@ surface_labels <- c(
 
 layout_global_surface <-
   expand_grid(
-    row = c("area", "lgi", "thickness", "volume"),
-    col = c("area", "lgi", "thickness", "volume")
+    row = names(surface_labels),
+    col = names(surface_labels)
   ) |>
   mutate(
     status = case_when(
@@ -1197,38 +1195,63 @@ layout_global_surface <-
     )
   )
 
+data_global_surface <-
+  inner_join(
+    demo,
+    global_imaging,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
+  select(bblid, age, sex, area, lgi, thickness, volume) |>
+  pivot_longer(
+    c(area, lgi, thickness, volume),
+    names_to = "metric",
+    values_to = "value"
+  ) |>
+  drop_na() |>
+  mutate(
+    value = gam(value ~ s(age) + sex) |>
+      residuals() |>
+      scale() |>
+      as.numeric(),
+    .by = metric
+  ) |>
+  (\(df) {
+    inner_join(
+      df |> rename(row = metric, y = value),
+      df |> rename(col = metric, x = value),
+      by = join_by(bblid),
+      relationship = "many-to-many"
+    )
+  })() |>
+  left_join(
+    layout_global_surface,
+    by = join_by(row, col),
+    relationship = "many-to-one"
+  ) |>
+  filter(status == "lower") |>
+  select(row, col, x, y)
+
 test_global_surface <-
   layout_global_surface |>
   filter(status == "lower") |>
   mutate(
     data = map2(row, col, \(r, c) {
-      demo |>
-        inner_join(
-          global_imaging,
-          by = join_by(bblid, scanid),
-          relationship = "one-to-one"
-        ) |>
-        rename(x = all_of(c), y = all_of(r)) |>
-        drop_na(bblid, age, sex, x, y) |>
-        mutate(across(c(x, y), \(z) {
-          gam(z ~ s(age) + sex) |>
-            residuals() |>
-            scale() |>
-            as.numeric()
-        })) |>
-        select(bblid, x, y)
+      data_global_surface |>
+      filter(row == r, col == c) |>
+      select(x, y) |>
+      drop_na()
     }),
-    test = map(data, \(d) {
-      lme(y ~ x, random = ~ 1 | bblid, data = d, method = "REML")
-    }),
-    result = map(test, \(t) {
-      broom.mixed::tidy(t, effects = "fixed", conf.int = TRUE) |>
-        clean_names() |>
-        filter(term == "x") |>
-        select(-effect, -term)
-    }),
-    prediction = map(test, \(t) {
-      predict_response(t, terms = "x [n=200]") |>
+    test = map(data, \(d) cor.test(d$x, d$y)),
+    model = map(data, \(d) lm(y ~ x, data = d))
+  )
+
+predictions_global_surface <-
+  test_global_surface |>
+  mutate(
+    prediction = map(model, \(m) {
+      predict_response(m, terms = "x [n=200]") |>
         as_tibble() |>
         transmute(
           x,
@@ -1237,20 +1260,13 @@ test_global_surface <-
           upper = conf.high
         )
     })
-  )
-
-data_global_surface <-
-  test_global_surface |>
-  unnest(data) |>
-  select(row, col, x, y)
-
-predictions_global_surface <-
-  test_global_surface |>
+  ) |>
   select(row, col, prediction) |>
   unnest(prediction)
 
 results_global_surface <-
   test_global_surface |>
+  mutate(result = map(test, \(t) {clean_names(tidy(t))}))  |>
   select(row, col, result) |>
   unnest(result) |>
   rename(row = col, col = row) |>
@@ -1263,7 +1279,8 @@ results_global_surface <-
       .default = ""
     ),
     label = str_c(
-      sprintf("\u03b2 = %.3f", estimate),
+      "",
+      str_c("r(", parameter, ") = ", signif(estimate, 3)),
       if_else(
         p_fdr < 0.001,
         "p < 0.001",
@@ -1271,8 +1288,7 @@ results_global_surface <-
       ),
       significance,
       sep = "\n"
-    ) |>
-      str_trim()
+    )
   )
 
 plot_global_surface <-
@@ -1314,9 +1330,10 @@ There is a significant positive correlation between Global LGI and Brain Parench
 
 ```{r}
 #| label: lgi-volume-global
-#| test: {method: lme, dv: lgi, iv: volume, random: bblid}
-#| control: {method: residual, variables: [s(age), sex]}
+#| test: {method: correlation, variables: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 data_lgi_volume_global <-
   demo |>
   inner_join(
@@ -1334,6 +1351,8 @@ data_lgi_volume_global <-
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
+  rename(dx = dx_3) |>
   drop_na(bblid, scanid, lgi, volume, age, sex) |>
   mutate(
     across(
@@ -1346,19 +1365,14 @@ data_lgi_volume_global <-
       }
     )
   ) |>
-  select(bblid, scanid, lgi, volume, dx_3)
+  select(lgi, volume, dx)
 
-test_lgi_volume_global <- lme(
-  lgi ~ volume,
-  random = ~ 1 | bblid,
-  data = data_lgi_volume_global,
-  method = "REML"
-)
-
-summary(test_lgi_volume_global)
+test_lgi_volume_global <-
+  cor.test(data_lgi_volume_global$lgi, data_lgi_volume_global$volume)
 
 predictions_lgi_volume_global <-
-  predict_response(test_lgi_volume_global, terms = "volume [n=200]") |>
+  lm(lgi ~ volume, data = data_lgi_volume_global) |>
+  predict_response(terms = "volume [n=200]") |>
   as_tibble() |>
   transmute(
     volume = x,
@@ -1371,7 +1385,7 @@ plot_lgi_volume_global <-
   ggplot(mapping = aes(x = volume, y = lgi)) +
   geom_point(
     data = data_lgi_volume_global,
-    mapping = aes(color = dx_3),
+    mapping = aes(color = dx),
     alpha = 0.5,
     size = 1
   ) +
@@ -1383,10 +1397,10 @@ plot_lgi_volume_global <-
   geom_line(data = predictions_lgi_volume_global, linewidth = 0.75) +
   color_scale_dx_3 +
   labs(
-    title = "Correlation of Global LGI and Brain Volume",
-    subtitle = report_lme(test = test_lgi_volume_global, term = "volume"),
-    x = "Brain Volume",
-    y = "Global LGI",
+    title = "Correlation of Gyrification and Volume",
+    subtitle = report_correlation(test = test_lgi_volume_global),
+    x = "Volume",
+    y = "Gyrification",
     color = "Dx"
   ) +
   theme_linedraw()
@@ -1405,6 +1419,7 @@ Gyrification was significantly positively associated with volume in 66 of 68 cor
 #| test: {method: correlation, variables: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: region
+#| sample: cross sectional
 data_lgi_volume <-
   inner_join(
     demo,
@@ -1412,7 +1427,8 @@ data_lgi_volume <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
-  drop_na(bblid, scanid, laterality, region, lgi, volume, age, sex) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
+  drop_na(laterality, region, lgi, volume, age, sex) |>
   mutate(region = str_c(laterality, region, sep = "_")) |>
   mutate(
     across(
@@ -1426,27 +1442,14 @@ data_lgi_volume <-
     ),
     .by = region
   ) |>
-  select(bblid, scanid, region, lgi, volume)
+  select(region, lgi, volume)
 
 test_lgi_volume <-
   data_lgi_volume |>
   nest(.by = region) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        lgi ~ volume,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
-    result = map(test, \(t) {
-      t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
-        clean_names() |>
-        filter(term == "volume") |>
-        select(-effect, -term)
-    })
+    test = map(data, \(d) cor.test(d$lgi, d$volume)),
+    result = map(test, \(t) clean_names(tidy(t)))
   ) |>
   unnest(result) |>
   separate_wider_delim(
@@ -1454,7 +1457,7 @@ test_lgi_volume <-
     delim = "_",
     names = c("laterality", "region")
   ) |>
-  rename(beta = estimate, p = p_value) |>
+  rename(r = estimate, p = p_value) |>
   mutate(
     region = roi_mapping[region],
     laterality = str_to_title(laterality),
@@ -1470,20 +1473,20 @@ test_lgi_volume <-
 
 results_lgi_volume <-
   test_lgi_volume |>
-  select(region, laterality, beta, ci, p, p_fdr, significance) |>
+  select(region, laterality, r, ci, p, p_fdr, significance) |>
   arrange(region, laterality) |>
   kbl(
-    col.names = c("Region", "Laterality", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Region", "Laterality", "r", "95% CI", "p", "pFDR", ""),
     align = "llrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA)
   )
 
 results_lgi_volume
 
-beta_max_lgi_volume <-
+r_max_lgi_volume <-
   test_lgi_volume |>
   filter(p_fdr < 0.05) |>
-  pull(beta) |>
+  pull(r) |>
   abs() |>
   max()
 
@@ -1498,20 +1501,20 @@ plot_lgi_volume <-
           ggseg_mapping
         ),
         hemi = str_to_lower(laterality),
-        beta = replace_when(beta, p_fdr >= 0.05 ~ NA)
+        r = replace_when(r, p_fdr >= 0.05 ~ NA)
       ),
-    mapping = aes(fill = beta),
+    mapping = aes(fill = r),
     position = position_brain(view ~ hemi)
   ) +
   scale_fill_scico(
     palette = "bam",
     midpoint = 0,
-    limits = c(-beta_max_lgi_volume, beta_max_lgi_volume)
+    limits = c(-r_max_lgi_volume, r_max_lgi_volume)
   ) +
   labs(
     title = "Regional Associations Between LGI and Volume",
     caption = "Only associations with pFDR < 0.05 are shown.",
-    fill = "\u03b2"
+    fill = "r"
   ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
@@ -1525,15 +1528,16 @@ plot_lgi_volume
 
 ### Psychosis Factors vs Regional Gyrification and Volume
 
-In the mixed effect model `psychosis ~ lgi + volume`, when controlling for age and sex and with random effects for participants, run for both positive and negative psychosis factors, it was found that volume is significantly associated with negative psychosis symptoms in 10 of 68 regions. The Right Pericalcerine region was the only one significantly positively associated with negative psychosis symptoms ($\beta = 0.0748$). Those regions where volume was significantly negatively associated with negative psychosis symptoms were relatively homogenous in strength ranging from weaker in the Right Entorhinal Cortex ($\beta = -0.0668$) to stronger in the Right Precuneus ($\beta = -0.0868$). There were no significant relationships involving gyrification or positive psychosis sytmpoms.
+In the model `psychosis ~ lgi + volume`, when controlling for age and sex and with random effects for participants, run for both positive and negative psychosis factors, it was found that volume is significantly associated with negative psychosis symptoms in 10 of 68 regions. The Right Pericalcerine region was the only one significantly positively associated with negative psychosis symptoms ($\beta = 0.0748$). Those regions where volume was significantly negatively associated with negative psychosis symptoms were relatively homogenous in strength ranging from weaker in the Right Entorhinal Cortex ($\beta = -0.0668$) to stronger in the Right Precuneus ($\beta = -0.0868$). There were no significant relationships involving gyrification or positive psychosis sytmpoms.
 
 ::: {.collapsible-table data-rows="5"}
 
 ```{r}
 #| label: lgi-psy-regional-factor
-#| test: {method: lme, dv: [psychosis positive, psychosis negative], iv: [lgi, volume], random: bblid}
+#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: region
+#| sample: cross sectional
 data_lgi_psy_regional <-
   demo |>
   inner_join(
@@ -1546,18 +1550,19 @@ data_lgi_psy_regional <-
     by = join_by(bblid, scanid),
     relationship = "many-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   filter(
     type == "bifactor",
     factor %in% c("Psychosis Positive", "Psychosis Negative")
   ) |>
   rename(psychosis = value) |>
   mutate(region = str_c(laterality, region, sep = "_")) |>
-  drop_na(bblid, scanid, region, lgi, volume, factor, psychosis, age, sex) |>
+  drop_na(region, lgi, volume, factor, psychosis, age, sex) |>
   mutate(
     across(
       c(lgi, volume, psychosis),
       \(x) {
-        gam(x ~ s(age) + sex) |>
+        gam(x ~ s(age, by = sex) + sex) |>
           residuals() |>
           scale() |>
           as.numeric()
@@ -1565,26 +1570,18 @@ data_lgi_psy_regional <-
     ),
     .by = c(factor, region)
   ) |>
-  select(bblid, scanid, region, lgi, volume, factor, psychosis)
+  select(region, lgi, volume, factor, psychosis)
 
 test_lgi_psy_regional <-
   data_lgi_psy_regional |>
   nest(.by = c(factor, region)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        psychosis ~ lgi + volume,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
+    test = map(data, \(d) lm(psychosis ~ lgi * volume, data = d)),
     result = map(test, \(t) {
       t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        tidy(conf.int = TRUE) |>
         clean_names() |>
-        filter(term %in% c("lgi", "volume")) |>
-        select(-effect)
+        filter(term %in% c("lgi", "volume", "lgi:volume"))
     })
   ) |>
   unnest(result) |>
@@ -1621,45 +1618,6 @@ results_lgi_psy_regional <-
   )
 
 results_lgi_psy_regional
-
-beta_max_lgi_psy_regional <-
-  test_lgi_psy_regional |>
-  filter(term == "volume", factor == "Psychosis Negative", p_fdr < 0.05) |>
-  pull(beta) |>
-  abs() |>
-  max()
-
-plot_lgi_psy_regional <-
-  ggplot() +
-  geom_brain(
-    atlas = dk(),
-    data = test_lgi_psy_regional |>
-      filter(term == "volume", factor == "Psychosis Negative") |>
-      mutate(
-        region = str_replace_all(
-          setNames(names(roi_mapping), roi_mapping)[region],
-          ggseg_mapping
-        ),
-        hemi = str_to_lower(laterality),
-        beta = replace_when(beta, p_fdr >= 0.05 ~ NA)
-      ),
-    mapping = aes(fill = beta),
-    position = position_brain(view ~ hemi)
-  ) +
-  scale_fill_scico(
-    palette = "bam",
-    midpoint = 0,
-    limits = c(-beta_max_lgi_psy_regional, beta_max_lgi_psy_regional)
-  ) +
-  labs(
-    title = "Effect of Regional Volume on Psychosis Negative",
-    caption = "Controlling for Age, Sex, and LGI",
-    fill = "\u03b2"
-  ) +
-  theme_void() +
-  theme(plot.caption = element_text(hjust = 0))
-
-plot_lgi_psy_regional
 ```
 
 :::
@@ -1671,9 +1629,10 @@ No lobes were found where gyrification or volume were significantly associated w
 ```{r}
 #| label: lgi-lobular-exploratory
 #| scale: lobe
+#| sample: cross sectional
 plot_lgi_lobe <-
   ggplot(
-    data = imaging_lobe,
+    data = semi_join(imaging_lobe, cross_sectional, by = join_by(bblid, scanid)),
     mapping = aes(x = lobe, y = lgi)
   ) +
   geom_boxplot() +
@@ -1684,7 +1643,7 @@ plot_lgi_lobe
 
 plot_volume_lobe <-
   ggplot(
-    data = imaging_lobe,
+    data = semi_join(imaging_lobe, cross_sectional, by = join_by(bblid, scanid)),
     mapping = aes(x = lobe, y = volume)
   ) +
   geom_boxplot() +
@@ -1698,9 +1657,10 @@ plot_volume_lobe
 
 ```{r}
 #| label: lgi-psy-lobular-factor
-#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: lgi}
+#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: lobe
+#| sample: cross sectional
 data_lgi_psy_lobular <-
   demo |>
   inner_join(
@@ -1713,12 +1673,13 @@ data_lgi_psy_lobular <-
     by = join_by(bblid, scanid),
     relationship = "many-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   filter(
     type == "bifactor",
     factor %in% c("Psychosis Positive", "Psychosis Negative")
   ) |>
   rename(psychosis = value) |>
-  drop_na(bblid, scanid, lobe, lgi, factor, psychosis, age, sex) |>
+  drop_na(lobe, lgi, factor, psychosis, age, sex) |>
   mutate(
     across(
       c(lgi, volume, psychosis),
@@ -1731,26 +1692,18 @@ data_lgi_psy_lobular <-
     ),
     .by = c(factor, lobe)
   ) |>
-  select(bblid, scanid, lobe, lgi, volume, factor, psychosis)
+  select(lobe, lgi, volume, factor, psychosis)
 
 test_lgi_psy_lobular <-
   data_lgi_psy_lobular |>
   nest(.by = c(factor, lobe)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        psychosis ~ lgi + volume,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
+    test = map(data, \(d) lm(psychosis ~ lgi + volume, data = d)),
     result = map(test, \(t) {
       t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        tidy(conf.int = TRUE) |>
         clean_names() |>
-        filter(term %in% c("lgi", "volume")) |>
-        select(-effect)
+        filter(term %in% c("lgi", "volume"))
     })
   ) |>
   unnest(result) |>
@@ -1792,6 +1745,7 @@ An initial scree plot of regional LGI measures revealed a dominant first factor,
 #| label: lgi-factor-analysis
 #| eval: !expr quarto_profile("archive")
 #| control: {method: residual, variables: [age, sex]}
+#| sample: cross sectional
 imaging_wide <-
   inner_join(
     demo,
@@ -1799,6 +1753,7 @@ imaging_wide <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   mutate(region = str_c(laterality, region, sep = "_")) |>
   drop_na(bblid, scanid, region, lgi, age, sex) |>
   mutate(
@@ -1832,6 +1787,7 @@ regional_lgi_residuals <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   mutate(region = str_c(laterality, region, sep = "_")) |>
   drop_na(bblid, scanid, region, lgi, age, sex, global_lgi) |>
   mutate(
@@ -1930,6 +1886,7 @@ LGI is significantly lower in those with psychosis, relative to controls, in 6 o
 #| test: {method: t-test, variable: lgi, groups: [dxpmrv7_td, dxpmrv7_ps]}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: region
+#| sample: cross sectional
 data_regional_td_psy <-
   demo |>
   inner_join(
@@ -1942,6 +1899,7 @@ data_regional_td_psy <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   filter(dx_3 %in% c("TD", "PS")) |>
   mutate(
     dx = fct_drop(dx_3),
@@ -1964,15 +1922,7 @@ test_regional_psy_lgi <-
   nest(.by = region) |>
   mutate(
     dv = "lgi",
-    test = future_map(data, \(d) {
-      lme(
-        lgi ~ dx + volume,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML",
-        control = lmeControl(opt = "optim")
-      )
-    })
+    test = map(data, \(d) lm(lgi ~ dx + volume, data = d))
   )
 
 test_regional_psy_vol <-
@@ -1980,15 +1930,7 @@ test_regional_psy_vol <-
   nest(.by = region) |>
   mutate(
     dv = "volume",
-    test = future_map(data, \(d) {
-      lme(
-        volume ~ dx + lgi,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML",
-        control = lmeControl(opt = "optim")
-      )
-    })
+    test = map(data, \(d) lm(volume ~ dx + lgi, data = d))
   )
 
 test_regional_psy <-
@@ -1996,10 +1938,10 @@ test_regional_psy <-
   mutate(
     result = map(test, \(t) {
       t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        tidy(conf.int = TRUE) |>
         clean_names() |>
         filter(term == "dxPS") |>
-        select(-effect, -term)
+        select(-term)
     })
   ) |>
   unnest(result) |>
@@ -2083,9 +2025,10 @@ General psychopathology showed a significant negative correlation with Global LG
 
 ```{r}
 #| label: clinical-factors-raw
-#| test: {method: lme, dv: [general p, adhd, depression, mania, psychosis positive, psychosis negative], iv: lgi, random: bblid}
+#| test: {method: correlation, dv: [general p, adhd, depression, mania, psychosis positive, psychosis negative], iv: lgi}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 data_lgi_clinical <-
   demo |>
   inner_join(
@@ -2098,6 +2041,7 @@ data_lgi_clinical <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   rename(clinical = value) |>
   filter(type == "bifactor") |>
   drop_na(bblid, scanid, lgi, factor, clinical, age, sex) |>
@@ -2110,33 +2054,21 @@ data_lgi_clinical <-
     }),
     .by = factor
   ) |>
-  select(bblid, scanid, lgi, factor, clinical)
+  select(lgi, factor, clinical)
 
 test_lgi_clinical <-
   data_lgi_clinical |>
   nest(.by = factor) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        clinical ~ lgi,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
-    result = map(test, \(t) {
-      t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
-        clean_names() |>
-        filter(term == "lgi") |>
-        select(-effect, -term)
-    })
+    test = map(data, \(d) cor.test(d$clinical, d$lgi)),
+    model = map(data, \(d) lm(clinical ~ lgi, data = d)),
+    result = map(test, \(t) clean_names(tidy(t)))
   ) |>
   unnest(result) |>
-  rename(beta = estimate, p = p_value) |>
+  rename(r = estimate, t = statistic, df = parameter) |>
   mutate(
     ci = sprintf("[%.3f, %.3f]", conf_low, conf_high),
-    p_fdr = p.adjust(p, method = "fdr"),
+    p_fdr = p.adjust(p_value, method = "fdr"),
     significance = case_when(
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
@@ -2147,10 +2079,10 @@ test_lgi_clinical <-
 
 results_lgi_clinical <-
   test_lgi_clinical |>
-  select(factor, beta, ci, p, p_fdr, significance) |>
+  select(factor, r, ci, p_value, p_fdr, significance) |>
   arrange(factor) |>
   kbl(
-    col.names = c("Clinical Factor", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Clinical Factor", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Relationship Between Global LGI and Psychopathology Factors",
@@ -2168,7 +2100,7 @@ labeller_lgi_clinical <-
 predictions_lgi_clinical <-
   test_lgi_clinical |>
   reframe(
-    predict_response(test[[1]], terms = "lgi [n=200]") |>
+    predict_response(model[[1]], terms = "lgi [n=200]") |>
       as_tibble(),
     .by = factor
   ) |>
@@ -2202,25 +2134,20 @@ plot_lgi_clinical
 
 ## Psychosis Trajectories
 
-WIthin PS participants, it wsa round that negative psychosis symptoms become stronger with age and positive psychosis symptoms become weaker with age. These effects are true in both men and women, though they have differing trajectories.
+Within PS participants, it was found that negative psychosis symptoms become stronger with age and positive psychosis symptoms become weaker with age. These effects are true in both men and women, though they have differing trajectories.
 
 ```{r}
 #| label: clinical-factors-trajectories
-#| sample: PS participants
+#| sample: longitudinal (long PS)
 data_psy_traj <-
-  demo |>
   inner_join(
-    dx,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-one"
-  ) |>
-  inner_join(
+    demo,
     clinical,
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(long_group |> filter(group == "PS"), by = join_by(bblid)) |>
   filter(
-    dx_3 == "PS",
     type == "bifactor",
     factor %in% c("Psychosis Negative", "Psychosis Positive")
   ) |>
@@ -2295,14 +2222,15 @@ At the category level, participants with behavior disorders had significantly lo
 
 ```{r}
 #| label: comorbidities
-comorbid <-
+#| sample: cross sectional
+data_comorbid <-
   demo |>
   inner_join(
     global_lgi,
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
-  slice_min(scanid, n = 1, by = bblid) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   inner_join(
     goassess_category,
     by = join_by(bblid),
@@ -2319,8 +2247,8 @@ comorbid <-
   )
 
 plot_comorbid <- upset(
-  comorbid,
-  comorbid |> select(ends_with(" Disorders")) |> colnames(),
+  data_comorbid,
+  data_comorbid |> select(ends_with(" Disorders")) |> colnames(),
   base_annotations = list(
     "Intersection size" = intersection_size(
       counts = FALSE
@@ -2342,6 +2270,7 @@ plot_comorbid
 #| test: {method: t-test, variable: lgi, group across: smry_cat_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 data_lgi_goa_cat <-
   demo |>
   inner_join(
@@ -2349,13 +2278,13 @@ data_lgi_goa_cat <-
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
-  slice_min(scanid, n = 1, by = bblid) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   inner_join(
     goassess_category,
     by = join_by(bblid),
     relationship = "one-to-many"
   ) |>
-  drop_na(bblid, scanid, lgi, category, status, age, sex) |>
+  drop_na(bblid, lgi, category, status, age, sex) |>
   mutate(
     lgi = gam(lgi ~ s(age) + sex) |>
       residuals() |>
@@ -2363,7 +2292,7 @@ data_lgi_goa_cat <-
       as.numeric(),
     .by = category
   ) |>
-  select(bblid, scanid, lgi, category, status)
+  select(lgi, category, status)
 
 test_lgi_goa_cat <-
   data_lgi_goa_cat |>
@@ -2488,6 +2417,7 @@ plot_lgi_goa_cat
 #| test: {method: t-test, variable: lgi, group across: smry_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 data_lgi_goa_dis <-
   demo |>
   inner_join(
@@ -2495,13 +2425,13 @@ data_lgi_goa_dis <-
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
-  slice_min(scanid, n = 1, by = bblid) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   inner_join(
     goassess_disorder,
     by = join_by(bblid),
     relationship = "one-to-many"
   ) |>
-  drop_na(bblid, scanid, lgi, category, disorder, status, age, sex) |>
+  drop_na(bblid, lgi, category, disorder, status, age, sex) |>
   mutate(
     lgi = gam(lgi ~ s(age) + sex) |>
       residuals() |>
@@ -2509,7 +2439,7 @@ data_lgi_goa_dis <-
       as.numeric(),
     .by = disorder
   ) |>
-  select(bblid, scanid, lgi, category, disorder, status)
+  select(bblid, lgi, category, disorder, status)
 
 test_lgi_goa_dis <-
   data_lgi_goa_dis |>
@@ -2576,6 +2506,7 @@ labeller_lgi_goa_dis <-
 #| test: {method: t-test, variable: lgi, group across: goa anx disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 results_lgi_goa_anx <-
   test_lgi_goa_dis |>
   filter(category == "anx") |>
@@ -2654,6 +2585,7 @@ plot_lgi_goa_anx
 #| test: {method: t-test, variable: lgi, group across: goa beh disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 results_lgi_goa_beh <-
   test_lgi_goa_dis |>
   filter(category == "beh") |>
@@ -2732,22 +2664,26 @@ plot_lgi_goa_beh
 #| test: {method: t-test, variable: lgi, group across: smry_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: intersection(cross sectional, white participants)
 data_lgi_goa_dis_white <-
   demo |>
-  semi_join(white_participants, by = join_by(bblid)) |>
   inner_join(
     global_lgi,
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
-  slice_min(scanid, n = 1, by = bblid) |>
+  semi_join(
+    cross_sectional |>
+      semi_join(white_participants, by = join_by(bblid)),
+    by = join_by(bblid, scanid)
+  ) |>
   inner_join(
     goassess_disorder,
     by = join_by(bblid),
     relationship = "one-to-many"
   ) |>
   filter(category == "beh") |>
-  drop_na(bblid, scanid, lgi, disorder, status, age, sex) |>
+  drop_na(lgi, disorder, status, age, sex) |>
   mutate(
     lgi = gam(lgi ~ s(age) + sex) |>
       residuals() |>
@@ -2755,7 +2691,7 @@ data_lgi_goa_dis_white <-
       as.numeric(),
     .by = disorder
   ) |>
-  select(bblid, scanid, lgi, disorder, status)
+  select(lgi, disorder, status)
 
 test_lgi_goa_dis_white <-
   data_lgi_goa_dis_white |>
@@ -2888,22 +2824,26 @@ plot_lgi_goa_beh_white
 #| test: {method: t-test, variable: lgi, group across: smry_*}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: intersection(cross sectional, black participants)
 data_lgi_goa_dis_black <-
   demo |>
-  semi_join(black_participants, by = join_by(bblid)) |>
   inner_join(
     global_lgi,
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
-  slice_min(scanid, n = 1, by = bblid) |>
+  semi_join(
+    cross_sectional |>
+      semi_join(black_participants, by = join_by(bblid)),
+    by = join_by(bblid, scanid)
+  ) |>
   inner_join(
     goassess_disorder,
     by = join_by(bblid),
     relationship = "one-to-many"
   ) |>
   filter(category == "beh") |>
-  drop_na(bblid, scanid, lgi, disorder, status, age, sex) |>
+  drop_na(lgi, disorder, status, age, sex) |>
   mutate(
     lgi = gam(lgi ~ s(age) + sex) |>
       residuals() |>
@@ -2911,7 +2851,7 @@ data_lgi_goa_dis_black <-
       as.numeric(),
     .by = disorder
   ) |>
-  select(bblid, scanid, lgi, disorder, status)
+  select(lgi, disorder, status)
 
 test_lgi_goa_dis_black <-
   data_lgi_goa_dis_black |>
@@ -3044,6 +2984,7 @@ plot_lgi_goa_beh_black
 #| test: {method: t-test, variable: lgi, group across: goa eat disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 results_lgi_goa_eat <-
   test_lgi_goa_dis |>
   filter(category == "eat") |>
@@ -3122,6 +3063,7 @@ plot_lgi_goa_eat
 #| test: {method: t-test, variable: lgi, group across: goa mood disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 results_lgi_goa_mood <-
   test_lgi_goa_dis |>
   filter(category == "mood") |>
@@ -3200,6 +3142,7 @@ plot_lgi_goa_mood
 #| test: {method: t-test, variable: lgi, group across: goa psy disorders}
 #| control: {method: residual, variables: [age, sex]}
 #| scale: global
+#| sample: cross sectional
 results_lgi_goa_psy <-
   test_lgi_goa_dis |>
   filter(category == "psy") |>
@@ -3281,11 +3224,11 @@ Global LGI is significantly positvely associated with CNB accuracy in all domain
 
 ```{r}
 #| label: lgi-cnb-full
-#| test: {method: lme, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi, random: bblid}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex]}
-#| sample: full sample
 #| scale: global
 #| cnb-metric: [accuracy, speed]
+#| sample: cross sectional
 data_lgi_cnb <-
   demo |>
   inner_join(
@@ -3298,9 +3241,10 @@ data_lgi_cnb <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   rename(cnb = value) |>
   filter(measure %in% c("Accuracy", "Speed")) |>
-  drop_na(bblid, scanid, domain, measure, cnb, lgi, age, sex) |>
+  drop_na(domain, measure, cnb, lgi, age, sex) |>
   mutate(
     lgi = gam(lgi ~ s(age) + sex) |>
       residuals() |>
@@ -3318,27 +3262,14 @@ test_lgi_cnb <-
   data_lgi_cnb |>
   nest(.by = c(domain, measure)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        cnb ~ lgi,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
-    result = map(test, \(t) {
-      t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
-        clean_names() |>
-        filter(term == "lgi") |>
-        select(-effect, -term)
-    })
+    test = map(data, \(d) cor.test(d$cnb, d$lgi)),
+    result = map(test, \(t) clean_names(tidy(t, conf.int = TRUE)))
   ) |>
   unnest(result) |>
-  rename(beta = estimate, p = p_value) |>
+  rename(r = estimate, t = statistic, df = parameter) |>
   mutate(
     ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
-    p_fdr = p.adjust(p, method = "fdr"),
+    p_fdr = p.adjust(p_value, method = "fdr"),
     significance = case_when(
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
@@ -3346,25 +3277,26 @@ test_lgi_cnb <-
       .default = ""
     ),
     .by = measure
-  )
+  ) |>
+  arrange(measure, domain)
 ```
 
 #### Accuracy
 
 ```{r}
 #| label: lgi-cnb-full-acc
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: lgi}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex]}
-#| sample: full sample
 #| scale: global
 #| cnb-metric: accuracy
+#| sample: cross sectional
 results_lgi_cnb_acc <-
   test_lgi_cnb |>
   filter(measure == "Accuracy") |>
-  select(domain, beta, ci, p, p_fdr, significance) |>
+  select(domain, r, ci, p_value, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Accuracy with Global LGI"
@@ -3380,35 +3312,21 @@ labeller_lgi_cnb_acc <-
   deframe() |>
   as_labeller()
 
-predictions_lgi_cnb_acc <-
-  test_lgi_cnb |>
-  filter(measure == "Accuracy") |>
-  reframe(
-    predict_response(test[[1]], terms = "lgi [n=200]") |>
-      as_tibble(),
-    .by = domain
-  ) |>
-  transmute(
-    domain,
-    lgi = x,
-    cnb = predicted,
-    lower = conf.low,
-    upper = conf.high
-  )
-
 plot_lgi_cnb_acc <-
-  ggplot(mapping = aes(x = lgi, y = cnb)) +
-  geom_point(
-    data = data_lgi_cnb |> filter(measure == "Accuracy"),
-    alpha = 0.1,
-    size = 1
+  ggplot(
+    data = data_lgi_cnb |>
+      filter(measure == "Accuracy"),
+    mapping = aes(x = lgi, y = cnb)
   ) +
-  geom_ribbon(
-    data = predictions_lgi_cnb_acc,
-    mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5
+  geom_point(alpha = 0.1, size = 1) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = TRUE,
+    color = "black",
+    alpha = 0.5,
+    linewidth = 0.75
   ) +
-  geom_line(data = predictions_lgi_cnb_acc, linewidth = 0.75) +
   facet_wrap(~ domain, labeller = labeller_lgi_cnb_acc) +
   labs(
     title = "Relationship Between Global LGI and CNB Accuracy",
@@ -3424,18 +3342,18 @@ plot_lgi_cnb_acc
 
 ```{r}
 #| label: lgi-cnb-full-spd
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex]}
-#| sample: full sample
 #| scale: global
 #| cnb-metric: speed
+#| sample: cross sectional
 results_lgi_cnb_spd <-
   test_lgi_cnb |>
   filter(measure == "Speed") |>
-  select(domain, beta, ci, p, p_fdr, significance) |>
+  select(domain, r, ci, p_value, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Speed with Global LGI"
@@ -3451,36 +3369,22 @@ labeller_lgi_cnb_spd <-
   deframe() |>
   as_labeller()
 
-predictions_lgi_cnb_spd <-
-  test_lgi_cnb |>
-  filter(measure == "Speed") |>
-  reframe(
-    predict_response(test[[1]], terms = "lgi [n=200]") |>
-      as_tibble(),
-    .by = domain
-  ) |>
-  transmute(
-    domain,
-    lgi = x,
-    cnb = predicted,
-    lower = conf.low,
-    upper = conf.high
-  )
-
 plot_lgi_cnb_spd <-
-  ggplot(mapping = aes(x = lgi, y = cnb)) +
-  geom_point(
-    data = data_lgi_cnb |> filter(measure == "Speed"),
-    alpha = 0.1,
-    size = 1
+  ggplot(
+    data = data_lgi_cnb |>
+      filter(measure == "Speed"),
+    mapping = aes(x = lgi, y = cnb)
   ) +
-  geom_ribbon(
-    data = predictions_lgi_cnb_spd,
-    mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5
+  geom_point(alpha = 0.1, size = 1) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = TRUE,
+    color = "black",
+    alpha = 0.5,
+    linewidth = 0.75
   ) +
-  geom_line(data = predictions_lgi_cnb_spd, linewidth = 0.75) +
-  facet_wrap(~ domain, ncol = 4, labeller = labeller_lgi_cnb_spd) +
+  facet_wrap(~ domain, labeller = labeller_lgi_cnb_spd) +
   labs(
     title = "Relationship Between Global LGI and CNB Speed",
     x = "Global LGI",
@@ -3497,20 +3401,15 @@ Global LGI is significantly positvely associated with CNB accuracy in all domain
 
 ```{r}
 #| label: lgi-cnb-full-no-vol
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex, volume]}
-#| sample: full sample
 #| scale: global
 #| cnb-metric: [accuracy, speed]
+#| sample: cross sectional
 data_lgi_cnb_no_vol <-
   demo |>
   inner_join(
-    global_lgi,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-one"
-  ) |>
-  inner_join(
-    global_volume,
+    global_imaging,
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
@@ -3519,9 +3418,10 @@ data_lgi_cnb_no_vol <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   rename(cnb = value) |>
   filter(measure %in% c("Accuracy", "Speed")) |>
-  drop_na(bblid, scanid, domain, measure, cnb, lgi, age, sex, volume) |>
+  drop_na(domain, measure, cnb, lgi, age, sex, volume) |>
   mutate(
     lgi = gam(lgi ~ s(age) + sex + s(volume)) |>
       residuals() |>
@@ -3533,33 +3433,20 @@ data_lgi_cnb_no_vol <-
       as.numeric(),
     .by = c(domain, measure)
   ) |>
-  select(bblid, scanid, domain, measure, cnb, lgi)
+  select(domain, measure, cnb, lgi)
 
 test_lgi_cnb_no_vol <-
   data_lgi_cnb_no_vol |>
   nest(.by = c(domain, measure)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        cnb ~ lgi,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
-    result = map(test, \(t) {
-      t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
-        clean_names() |>
-        filter(term == "lgi") |>
-        select(-effect, -term)
-    })
+    test = map(data, \(d) cor.test(d$cnb, d$lgi)),
+    result = map(test, \(t) clean_names(tidy(t, conf.int = TRUE)))
   ) |>
   unnest(result) |>
-  rename(beta = estimate, p = p_value) |>
+  rename(r = estimate, t = statistic, df = parameter) |>
   mutate(
     ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
-    p_fdr = p.adjust(p, method = "fdr"),
+    p_fdr = p.adjust(p_value, method = "fdr"),
     significance = case_when(
       p_fdr < 0.001 ~ "***",
       p_fdr < 0.01 ~ "**",
@@ -3573,16 +3460,16 @@ test_lgi_cnb_no_vol <-
 
 ```{r}
 #| label: cnb-lgi-heatmap
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex, volume]}
-#| sample: full sample
+#| sample: cross sectional
 #| scale: global
 #| cnb-metric: [accuracy, speed]
 data_cnb_lgi_heatmap <-
   test_lgi_cnb_no_vol |>
   mutate(
     label = str_trim(str_c(
-      str_c("\u03b2", signif(beta, 3), sep = " = "),
+      str_c("r(", df, ") = ", signif(r, 3)),
       str_c(
         if_else(
           p_fdr < 0.001,
@@ -3593,24 +3480,24 @@ data_cnb_lgi_heatmap <-
       ),
       sep = "\n"
     )),
-    beta = replace_when(beta, p_fdr >= 0.05 ~ NA)
+    r = replace_when(r, p_fdr >= 0.05 ~ NA)
   ) |>
-  select(domain, measure, beta, label)
+  select(domain, measure, r, label)
 
-beta_max_cnb_lgi_heatmap <-
+r_max_cnb_lgi_heatmap <-
   data_cnb_lgi_heatmap |>
-  pull(beta) |>
+  pull(r) |>
   abs() |>
   max(na.rm = TRUE)
 
 plot_cnb_lgi_heatmap <-
   ggplot(
     data = data_cnb_lgi_heatmap,
-    mapping = aes(x = measure, y = domain, fill = beta)
+    mapping = aes(x = measure, y = domain, fill = r)
   ) +
   geom_tile() +
   geom_shadowtext(
-    aes(label = label),
+    mapping = aes(label = label),
     color = "black",
     bg.color = "white",
     bg.r = 0.1
@@ -3619,14 +3506,14 @@ plot_cnb_lgi_heatmap <-
   scale_fill_scico(
     palette = "bam",
     midpoint = 0,
-    limits = c(-beta_max_cnb_lgi_heatmap, beta_max_cnb_lgi_heatmap),
+    limits = c(-r_max_cnb_lgi_heatmap, r_max_cnb_lgi_heatmap),
     na.value = "white"
   ) +
   labs(
     title = "Effect of LGI on CNB Performance",
     x = "Measure",
     y = "Domain",
-    fill = "\u03b2"
+    fill = "r"
   ) +
   theme_linedraw() +
   theme(panel.grid = element_blank())
@@ -3638,18 +3525,18 @@ plot_cnb_lgi_heatmap
 
 ```{r}
 #| label: lgi-cnb-full-no-vol-acc
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: lgi}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex, volume]}
-#| sample: full sample
 #| scale: global
 #| cnb-metric: accuracy
+#| sample: cross sectional
 results_lgi_cnb_no_vol_acc <-
   test_lgi_cnb_no_vol |>
   filter(measure == "Accuracy") |>
-  select(domain, beta, ci, p, p_fdr, significance) |>
+  select(domain, r, ci, p_value, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Accuracy with Global LGI"
@@ -3665,35 +3552,21 @@ labeller_lgi_cnb_no_vol_acc <-
   deframe() |>
   as_labeller()
 
-predictions_lgi_cnb_no_vol_acc <-
-  test_lgi_cnb_no_vol |>
-  filter(measure == "Accuracy") |>
-  reframe(
-    predict_response(test[[1]], terms = "lgi [n=200]") |>
-      as_tibble(),
-    .by = domain
-  ) |>
-  transmute(
-    domain,
-    lgi = x,
-    cnb = predicted,
-    lower = conf.low,
-    upper = conf.high
-  )
-
 plot_lgi_cnb_no_vol_acc <-
-  ggplot(mapping = aes(x = lgi, y = cnb)) +
-  geom_point(
-    data = data_lgi_cnb_no_vol |> filter(measure == "Accuracy"),
-    alpha = 0.1,
-    size = 1
+  ggplot(
+    data = data_lgi_cnb_no_vol |>
+      filter(measure == "Accuracy"),
+    mapping = aes(x = lgi, y = cnb)
   ) +
-  geom_ribbon(
-    data = predictions_lgi_cnb_no_vol_acc,
-    mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5
+  geom_point(alpha = 0.1, size = 1) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = TRUE,
+    color = "black",
+    alpha = 0.5,
+    linewidth = 0.75
   ) +
-  geom_line(data = predictions_lgi_cnb_no_vol_acc, linewidth = 0.75) +
   facet_wrap(~ domain, labeller = labeller_lgi_cnb_no_vol_acc) +
   labs(
     title = "Relationship Between Global LGI and CNB Accuracy",
@@ -3710,18 +3583,18 @@ plot_lgi_cnb_no_vol_acc
 
 ```{r}
 #| label: lgi-cnb-full-no-vol-spd
-#| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: lgi}
+#| test: {method: correlation, variables: [cnb, lgi]}
 #| control: {method: residual, variables: [age, sex, volume]}
-#| sample: full sample
 #| scale: global
 #| cnb-metric: speed
+#| sample: cross sectional
 results_lgi_cnb_no_vol_spd <-
   test_lgi_cnb_no_vol |>
   filter(measure == "Speed") |>
-  select(domain, beta, ci, p, p_fdr, significance) |>
+  select(domain, r, ci, p_value, p_fdr, significance) |>
   arrange(domain) |>
   kbl(
-    col.names = c("Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Speed with Global LGI"
@@ -3737,35 +3610,21 @@ labeller_lgi_cnb_no_vol_spd <-
   deframe() |>
   as_labeller()
 
-predictions_lgi_cnb_no_vol_spd <-
-  test_lgi_cnb_no_vol |>
-  filter(measure == "Speed") |>
-  reframe(
-    predict_response(test[[1]], terms = "lgi [n=200]") |>
-      as_tibble(),
-    .by = domain
-  ) |>
-  transmute(
-    domain,
-    lgi = x,
-    cnb = predicted,
-    lower = conf.low,
-    upper = conf.high
-  )
-
 plot_lgi_cnb_no_vol_spd <-
-  ggplot(mapping = aes(x = lgi, y = cnb)) +
-  geom_point(
-    data = data_lgi_cnb_no_vol |> filter(measure == "Speed"),
-    alpha = 0.1,
-    size = 1
+  ggplot(
+    data = data_lgi_cnb_no_vol |>
+      filter(measure == "Speed"),
+    mapping = aes(x = lgi, y = cnb)
   ) +
-  geom_ribbon(
-    data = predictions_lgi_cnb_no_vol_spd,
-    mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5
+  geom_point(alpha = 0.1, size = 1) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = TRUE,
+    color = "black",
+    alpha = 0.5,
+    linewidth = 0.75
   ) +
-  geom_line(data = predictions_lgi_cnb_no_vol_spd, linewidth = 0.75) +
   facet_wrap(~ domain, ncol = 4, labeller = labeller_lgi_cnb_no_vol_spd) +
   labs(
     title = "Relationship Between Global LGI and CNB Speed",
@@ -3786,18 +3645,13 @@ To investigate the relative impacts of gyrification and volume on cognition, a m
 #| label: cnb-lgi-vol
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting, motor], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
-#| sample: full sample
+#| sample: cross sectional
 #| scale: global
 #| cnb-metric: [accuracy, speed]
 data_lgi_cnb_lv <-
   demo |>
   inner_join(
-    global_lgi,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-one"
-  ) |>
-  inner_join(
-    global_volume,
+    global_imaging,
     by = join_by(bblid, scanid),
     relationship = "one-to-one"
   ) |>
@@ -3806,9 +3660,10 @@ data_lgi_cnb_lv <-
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |> 
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   rename(cnb = value) |>
   filter(measure %in% c("Accuracy", "Speed")) |>
-  drop_na(bblid, scanid, domain, measure, cnb, lgi, volume, age, sex) |>
+  drop_na(domain, measure, cnb, lgi, volume, age, sex) |>
   mutate(
     cnb = gam(cnb ~ sex) |>
       residuals() |>
@@ -3824,26 +3679,18 @@ data_lgi_cnb_lv <-
       as.numeric(),
     .by = c(domain, measure)
   ) |>
-  select(bblid, scanid, domain, measure, cnb, lgi, volume)
+  select(domain, measure, cnb, lgi, volume)
 
 test_lgi_cnb_lv_add <-
   data_lgi_cnb_lv |>
   nest(.by = c(domain, measure)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        cnb ~ lgi + volume,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
+    test = map(data, \(d) lm(cnb ~ lgi + volume, data = d)),
     result = map(test, \(t) {
       t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        tidy(conf.int = TRUE) |>
         clean_names() |>
-        filter(term != "(Intercept)") |>
-        select(-effect)
+        filter(term != "(Intercept)")
     })
   ) |>
   unnest(result)
@@ -3852,20 +3699,12 @@ test_lgi_cnb_lv_inter <-
   data_lgi_cnb_lv |>
   nest(.by = c(domain, measure)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        cnb ~ lgi*volume,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
+    test = map(data, \(d) lm(cnb ~ lgi * volume, data = d)),
     result = map(test, \(t) {
       t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+        tidy(conf.int = TRUE) |>
         clean_names() |>
-        filter(term == "lgi:volume") |>
-        select(-effect)
+        filter(term == "lgi:volume")
     })
   ) |>
   unnest(result)
@@ -3893,7 +3732,7 @@ test_lgi_cnb_lv <-
 #| label: cnb-lgi-vol-acc
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
-#| sample: full sample
+#| sample: cross sectional
 #| scale: global
 #| cnb-metric: accuracy
 results_lgi_cnb_lv_acc <-
@@ -4046,7 +3885,7 @@ plot_cnb_vol_lgi_acc
 #| label: cnb-lgi-vol-spd
 #| test: {method: lm, dv: [overall, executive, memory, complex, social, discounting], iv: [lgi, volume]}
 #| control: {method: residual, variables: [age, sex]}
-#| sample: full sample
+#| sample: cross sectional
 #| scale: global
 #| cnb-metric: speed
 results_lgi_cnb_lv_spd <-
@@ -4179,7 +4018,7 @@ plot_cnb_vol_lgi_spd <-
   geom_line(data = predictions_cnb_vol_lgi_spd, linewidth = 0.5) +
   scale_color_viridis_c(breaks = group_levels) +
   scale_fill_viridis_c(breaks = group_levels) +
-  facet_wrap(~ domain, ncol = 4, labeller = labeller_cnb_vol_lgi_spd) +
+  facet_wrap(~ domain, labeller = labeller_cnb_vol_lgi_spd) +
   labs(
     title = "Association of CNB Speed and Volume at Different Global LGI Levels",
     subtitle = "Age and Sex Regressed",
@@ -4237,24 +4076,11 @@ test_lgi_cnb_clean <-
   data_lgi_cnb_clean |>
   nest(.by = c(domain, measure)) |>
   mutate(
-    test = future_map(data, \(d) {
-      lme(
-        cnb ~ lgi,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
-    result = map(test, \(t) {
-      t |>
-        broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
-        clean_names() |>
-        filter(term == "lgi") |>
-        select(-effect, -term)
-    })
+    test = map(data, \(d) cor.test(d$cnb, d$lgi)),
+    result = map(test, \(t) clean_names(tidy(t, conf.int = TRUE)))
   ) |>
   unnest(result) |>
-  rename(beta = estimate, p = p_value) |>
+  rename(r = estimate, t = statistic, df = parameter, p = p_value) |>
   mutate(
     ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
     p_fdr = p.adjust(p, method = "fdr"),
@@ -4269,10 +4095,10 @@ test_lgi_cnb_clean <-
 
 results_lgi_cnb_clean <-
   test_lgi_cnb_clean |>
-  select(measure, domain, beta, ci, p, p_fdr, significance) |>
+  select(measure, domain, r, ci, p, p_fdr, significance) |>
   arrange(measure, domain) |>
   kbl(
-    col.names = c("Measure", "Domain", "\u03b2", "95% CI", "p", "pFDR", ""),
+    col.names = c("Measure", "Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "llrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
     caption = "Association of CNB Performance with Global LGI"
@@ -4288,35 +4114,21 @@ labeller_lgi_cnb_clean <-
   deframe() |>
   as_labeller()
 
-predictions_lgi_cnb_clean <-
-  test_lgi_cnb_clean |>
-  filter(measure == "Speed") |>
-  reframe(
-    predict_response(test[[1]], terms = "lgi [n=200]") |>
-      as_tibble(),
-    .by = domain
-  ) |>
-  transmute(
-    domain,
-    lgi = x,
-    cnb = predicted,
-    lower = conf.low,
-    upper = conf.high
-  )
-
 plot_lgi_cnb_clean <-
-  ggplot(mapping = aes(x = lgi, y = cnb)) +
-  geom_point(
-    data = data_lgi_cnb_clean |> filter(measure == "Speed"),
-    alpha = 0.1,
-    size = 1
+  ggplot(
+    data = data_lgi_cnb_clean |>
+      filter(measure == "Speed"),
+    mapping = aes(x = lgi, y = cnb)
   ) +
-  geom_ribbon(
-    data = predictions_lgi_cnb_clean,
-    mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5
+  geom_point(alpha = 0.1, size = 1) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = TRUE,
+    color = "black",
+    alpha = 0.5,
+    linewidth = 0.75
   ) +
-  geom_line(data = predictions_lgi_cnb_clean, linewidth = 0.75) +
   facet_wrap(~ domain, ncol = 3, labeller = labeller_lgi_cnb_clean) +
   labs(
     title =
@@ -4335,7 +4147,7 @@ plot_lgi_cnb_clean
 #| label: cnb-profiles
 #| test: {method: anova, dv: [overall, executive, memory, complex, social], groups: lgi-volume tertile groups}
 #| control: {method: residual, variables: [age, sex], sample: full sample}
-#| sample: tertile groups
+#| sample: tertile groups (cross sectional)
 #| scale: global
 #| cnb-metric: [accuracy, speed]
 groups <- c("g1v1", "g3v1", "g1v3", "g3v3")
@@ -4347,37 +4159,28 @@ data_tertile_cnb <-
     by = join_by(bblid, scanid),
     relationship = "many-to-one"
   ) |>
-  filter(
-    group %in% groups,
-    domain != "Discounting"
-  ) |>
-  mutate(
-    group = factor(group, levels = groups),
-    domain = fct_drop(domain)
-  ) |>
+  filter(group %in% groups) |>
+  mutate(group = factor(group, levels = groups)) |>
   select(bblid, scanid, group, domain, measure, cnb)
 
 test_tertile_cnb <-
   data_tertile_cnb |>
   nest(.by = c(domain, measure)) |>
   mutate(
-    model = future_map(data, \(d) {
-      lme(
-        cnb ~ group,
-        random = ~ 1 | bblid,
-        data = d,
-        method = "REML"
-      )
-    }),
+    model = map(data, \(d) lm(cnb ~ group, data = d)),
     result = map(model, \(m) {
       anova(m) |>
         as_tibble(rownames = "term") |>
         clean_names() |>
+        mutate(
+          df1 = df,
+          df2 = df[term == "Residuals"]
+        ) |>
         filter(term == "group")
     })
   ) |>
   unnest(result) |>
-  rename(f = f_value, df1 = num_df, df2 = den_df, p = p_value) |>
+  rename(f = f_value, p = pr_f) |>
   mutate(
     eta2_partial = (f * df1) / (f * df1 + df2),
     p_fdr = p.adjust(p, method = "fdr"),
@@ -4476,7 +4279,7 @@ sig_tertile_cnb <-
 #| label: cnb-profiles-accuracy
 #| test: {method: anova, dv: [overall, executive, memory, complex, social], groups: lgi-volume tertile groups}
 #| control: {method: residual, variables: [age, sex], sample: full sample}
-#| sample: tertile groups
+#| sample: tertile groups (cross sectional)
 #| scale: global
 #| cnb-metric: accuracy
 labels_tertile_cnb_acc <-
@@ -4491,10 +4294,10 @@ result_omnibus_tertile_cnb_acc <-
   filter(measure == "Accuracy") |>
   select(-measure) |>
   arrange(domain) |>
-  select(domain, f, df1, df2, eta2_partial, p, p_fdr, significance) |>
+  select(domain, f, df, eta2_partial, p, p_fdr, significance) |>
   kbl(
-    col.names = c("Domain", "F", "df1", "df2", "η²", "p", "pFDR", ""),
-    digits = c(NA, 1, 0, 3, 3, 5, 5, NA),
+    col.names = c("Domain", "F", "df", "η²", "p", "pFDR", ""),
+    digits = c(NA, 1, 0, 3, 5, 5, NA),
     caption = str_c(
       "One-way ANOVAs comparing cognitive accuracy across four LGI/volume ",
       "groups for each cognitive domain. Effect sizes are reported as ",
@@ -4594,7 +4397,7 @@ plot_posthoc_tertile_cnb_acc
 #| label: cnb-profiles-speed
 #| test: {method: anova, dv: [overall, executive, memory, complex, social], groups: lgi-volume tertile groups}
 #| control: {method: residual, variables: [age, sex], sample: full sample}
-#| sample: tertile groups
+#| sample: tertile groups (cross sectional)
 #| scale: global
 #| cnb-metric: speed
 labels_tertile_cnb_spd <-
@@ -4609,10 +4412,10 @@ result_omnibus_tertile_cnb_spd <-
   filter(measure == "Speed") |>
   select(-measure) |>
   arrange(domain) |>
-  select(domain, f, df1, df2, eta2_partial, p, p_fdr, significance) |>
+  select(domain, f, df, eta2_partial, p, p_fdr, significance) |>
   kbl(
-    col.names = c("Domain", "F", "df1", "df2", "η²", "p", "pFDR", ""),
-    digits = c(NA, 1, 0, 3, 3, 5, 5, NA),
+    col.names = c("Domain", "F", "df", "η²", "p", "pFDR", ""),
+    digits = c(NA, 1, 0, 3, 5, 5, NA),
     caption = str_c(
       "One-way ANOVAs comparing cognitive speed across four LGI/volume groups ",
       "for each cognitive domain. Effect sizes are reported as eta-squared ",

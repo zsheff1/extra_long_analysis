@@ -19,8 +19,8 @@ report_correlation <- function(test, sigfigs = 3) {
 
   stringr::str_c(
     stringr::str_c("r(", df, ") = ", r),
-    stringr::str_c("p", p_operator, p, sep = " "),
     stringr::str_c("95% CI [", ci_5, ", ", ci_95, "]"),
+    stringr::str_c("p", p_operator, p, sep = " "),
     sep = ", "
   )
 }
