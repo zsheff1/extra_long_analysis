@@ -794,8 +794,7 @@ plot_alluvial_cross <-
     aes(label = after_stat(stratum))
   ) +
   scale_x_continuous(breaks = scales::breaks_width(1)) +
-  color_scale_dx_3 +
-  fill_scale_dx_3 +
+  scale_dx_3 +
   labs(
     x = "Timepoint",
     y = NULL,
@@ -1088,7 +1087,7 @@ plot_lgi_vol_tertile <-
     mapping = aes(x = lgi, y = volume, color = group)
   ) +
   geom_point(alpha = 0.75, size = 1) +
-  color_scale_group +
+  scale_group +
   labs(
     x = "Gyrification",
     y = "Volume"
@@ -1174,8 +1173,7 @@ plot_metrics <-
   scale_y_continuous(
     labels = scales::label_number(scale_cut = scales::cut_short_scale())
   ) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Trajectories of Surface Metrics",
     x = "Age",
@@ -1412,7 +1410,7 @@ plot_lgi_volume_global <-
     alpha = 0.25
   ) +
   geom_line(data = predictions_lgi_volume_global, linewidth = 0.75) +
-  color_scale_dx_3 +
+  scale_dx_3 +
   labs(
     title = "Correlation of Gyrification and Volume",
     subtitle = report_correlation(test = test_lgi_volume_global),
@@ -1526,14 +1524,14 @@ plot_lgi_volume <-
     position = position_brain(view ~ hemi)
   ) +
   scale_fill_scico(
+    name = "r",
     palette = "bam",
     midpoint = 0,
     limits = c(-r_max_lgi_volume, r_max_lgi_volume)
   ) +
   labs(
     title = "Regional Associations Between LGI and Volume",
-    caption = "Only associations with pFDR < 0.05 are shown.",
-    fill = "r"
+    caption = "Only associations with pFDR < 0.05 are shown."
   ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
@@ -1851,14 +1849,14 @@ plot_regional_psy <-
   ) +
   facet_wrap(~ dv) +
   scale_fill_scico(
+    name = "\u03b2 (PS - TD)",
     palette = "bam",
     midpoint = 0,
     limits = c(-beta_max_regional_psy, beta_max_regional_psy)
   ) +
   labs(
     title = "Regional Differences in Surface Metrics Between TD and PS",
-    caption = "Only differences with pFDR < 0.05 are shown.",
-    fill = "\u03b2 (PS - TD)"
+    caption = "Only differences with pFDR < 0.05 are shown."
   ) +
   theme_void() +
   theme(plot.caption = element_text(hjust = 0))
@@ -1940,8 +1938,7 @@ plot_psy_traj <-
   ) +
   geom_line(data = prediction_psy_traj, linewidth = 0.75) +
   facet_wrap(~ factor) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Trajectories of Psychosis Factor Scores in PS Participants",
     x = "Age",
@@ -2423,13 +2420,10 @@ plot_lgi_goa_cat <-
     linewidth = 0.5
   ) +
   facet_wrap(~ category, labeller = labels_lgi_goa_cat) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across GOASSESS Categories",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -2591,13 +2585,10 @@ plot_lgi_goa_anx <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Anxiety Disorders",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -2670,13 +2661,10 @@ plot_lgi_goa_beh <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Behavior Disorders",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -2830,13 +2818,10 @@ plot_lgi_goa_beh_white <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis_white) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Behavior Disorders",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -2990,13 +2975,10 @@ plot_lgi_goa_beh_black <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis_black) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Behavior Disorders",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -3069,13 +3051,10 @@ plot_lgi_goa_eat <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Eating Disorders",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -3148,13 +3127,10 @@ plot_lgi_goa_mood <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Mood Disorders",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -3227,13 +3203,10 @@ plot_lgi_goa_psy <-
     linewidth = 0.75
   ) +
   facet_wrap(~ disorder, ncol = 4, nrow = 2, labeller = labeller_lgi_goa_dis) +
-  color_scale_dx_2 +
-  fill_scale_dx_2 +
+  scale_dx_2 +
   labs(
     title = "Differences in Global LGI across Psychosis Symptoms",
-    y = "Global LGI",
-    color = "Status",
-    fill = "Status"
+    y = "Global LGI"
   ) +
   theme_linedraw() +
   theme(
@@ -3538,6 +3511,7 @@ plot_cnb_lgi_heatmap <-
   ) +
   scale_y_discrete(limits = rev) +
   scale_fill_scico(
+    name = "r",
     palette = "bam",
     midpoint = 0,
     limits = c(-r_max_cnb_lgi_heatmap, r_max_cnb_lgi_heatmap),
@@ -3546,8 +3520,7 @@ plot_cnb_lgi_heatmap <-
   labs(
     title = "Correlation of Whole-Brain Gyrification with CNB Performance",
     x = "Measure",
-    y = "Domain",
-    fill = "r"
+    y = "Domain"
   ) +
   theme_linedraw() +
   theme(panel.grid = element_blank())
@@ -3835,16 +3808,17 @@ plot_cnb_lgi_vol_acc <-
     color = NULL
   ) +
   geom_line(data = predictions_cnb_lgi_vol_acc, linewidth = 0.5) +
-  scale_color_viridis_c(breaks = group_levels) +
-  scale_fill_viridis_c(breaks = group_levels) +
+  scale_color_viridis_c(
+    name = "Volume",
+    breaks = group_levels,
+    aesthetics = c("color", "fill")
+  ) +
   facet_wrap(~ domain, labeller = labeller_cnb_lgi_vol_acc) +
   labs(
     title = "Association of CNB Accuracy with Whole-Brain Gyrification at Different Volume Levels",
     subtitle = "Age and Sex Regressed",
     x = "Gyrification",
-    y = "Accuracy",
-    color = "Volume",
-    fill = "Volume"
+    y = "Accuracy"
   ) +
   theme_linedraw()
 
@@ -3899,16 +3873,17 @@ plot_cnb_vol_lgi_acc <-
     color = NULL
   ) +
   geom_line(data = predictions_cnb_vol_lgi_acc, linewidth = 0.5) +
-  scale_color_viridis_c(breaks = group_levels) +
-  scale_fill_viridis_c(breaks = group_levels) +
+  scale_color_viridis_c(
+    name = "Gyrification",
+    breaks = group_levels,
+    aesthetics = c("color", "fill")
+  ) +
   facet_wrap(~ domain, labeller = labeller_cnb_vol_lgi_acc) +
   labs(
     title = "Association of CNB Accuracy with Whole-Brain Volume at Different Gyrification Levels",
     subtitle = "Age and Sex Regressed",
     x = "Volume",
-    y = "Accuracy",
-    color = "Gyrification",
-    fill = "Gyrification"
+    y = "Accuracy"
   ) +
   theme_linedraw()
 
@@ -3988,8 +3963,7 @@ plot_cnb_lgi_vol_spd <-
     color = NULL
   ) +
   geom_line(data = predictions_cnb_lgi_vol_spd, linewidth = 0.5) +
-  scale_color_viridis_c(breaks = group_levels) +
-  scale_fill_viridis_c(breaks = group_levels) +
+  scale_color_viridis_c(name = "Volume", breaks = group_levels, aesthetics = c("color", "fill")) +
   facet_wrap(~ domain, labeller = labeller_cnb_lgi_vol_spd) +
   labs(
     title = "Association of CNB Speed and Whole-Brain Gyrification at Different Volume Levels",
@@ -4052,16 +4026,13 @@ plot_cnb_vol_lgi_spd <-
     color = NULL
   ) +
   geom_line(data = predictions_cnb_vol_lgi_spd, linewidth = 0.5) +
-  scale_color_viridis_c(breaks = group_levels) +
-  scale_fill_viridis_c(breaks = group_levels) +
+  scale_color_viridis_c(name = "Gyrification", breaks = group_levels, aesthetics = c("color", "fill")) +
   facet_wrap(~ domain, labeller = labeller_cnb_vol_lgi_spd) +
   labs(
     title = "Association of CNB Speed with Whole-Brain Volume at Different Gyrification Levels",
     subtitle = "Age and Sex Regressed",
     x = "Volume",
-    y = "Speed",
-    color = "Gyrification",
-    fill = "Gyrification"
+    y = "Speed"
   ) +
   theme_linedraw()
 
@@ -4361,7 +4332,7 @@ plot_omnibus_tertile_cnb_acc <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_acc[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
+  scale_group +
   labs(x = "Domain", y = "Accuracy") +
   theme_linedraw()
 
@@ -4415,8 +4386,7 @@ plot_posthoc_tertile_cnb_acc <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_acc[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
-  fill_scale_group +
+  scale_group +
   labs(x = "Domain", y = "Accuracy") +
   theme_linedraw()
 
@@ -4479,7 +4449,7 @@ plot_omnibus_tertile_cnb_spd <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_spd[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
+  scale_group +
   labs(x = "Domain", y = "Speed") +
   theme_linedraw()
 
@@ -4533,8 +4503,7 @@ plot_posthoc_tertile_cnb_spd <-
     breaks = seq_along(levels(summary_tertile_cnb$domain)),
     labels = labels_tertile_cnb_spd[levels(summary_tertile_cnb$domain)]
   ) +
-  color_scale_group +
-  fill_scale_group +
+  scale_group +
   labs(x = "Domain", y = "Speed") +
   theme_linedraw()
 
@@ -4768,8 +4737,7 @@ plot_lgi_dx <-
     inherit.aes = FALSE,
     linewidth = 0.75
   ) +
-  color_scale_dx_4 +
-  fill_scale_dx_4 +
+  scale_dx_4 +
   labs(
     title = "Differences in Global LGI between Diagnostic Groups",
     x = "Diagnostic Groups",
@@ -5002,8 +4970,7 @@ plot_lgi_sex <-
     inherit.aes = FALSE,
     linewidth = 0.75
   ) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Differences in Global LGI between Sexes",
     x = "Sex",
@@ -5251,8 +5218,7 @@ plot_age_dx <-
   ) +
   geom_histogram(position = "identity", binwidth = 1, alpha = 0.5) +
   facet_wrap(~ dx) +
-  color_scale_dx_4 +
-  fill_scale_dx_4 +
+  scale_dx_4 +
   labs(title = "Age Distribution by Dx", x = "Age", y = "Count") +
   theme_linedraw() +
   theme(legend.position = "none")
@@ -5415,8 +5381,7 @@ plot_lgi_age_dx <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_age_dx, linewidth = 0.75) +
-  color_scale_dx_4 +
-  fill_scale_dx_4 +
+  scale_dx_4 +
   labs(
     title = "LGI Developmental Trajectories by Dx",
     subtitle = model_lgi_age_dx |>
@@ -5651,14 +5616,11 @@ plot_lgi_age_ses_1 <-
   ) +
   geom_line(data = prediction_lgi_age_ses_1, linewidth = 0.75) +
   scale_color_viridis_c(
+    name = "SES",
     limits = limits_lgi_age_ses_1,
     breaks = breaks_lgi_age_ses_1,
-    labels = label_number(accuracy = 0.01)
-  ) +
-  scale_fill_viridis_c(
-    limits = limits_lgi_age_ses_1,
-    breaks = breaks_lgi_age_ses_1,
-    labels = label_number(accuracy = 0.01)
+    labels = label_number(accuracy = 0.01),
+    aesthetics = c("color", "fill")
   ) +
   labs(
     title = "LGI Developmental Trajectories by SES",
@@ -5666,9 +5628,7 @@ plot_lgi_age_ses_1 <-
       pluck("gam", "formula") |>
       deparse1(),
     x = "Age",
-    y = "LGI (global)",
-    color = "SES",
-    fill = "SES"
+    y = "LGI (global)"
   ) +
   theme_linedraw()
 
@@ -5719,14 +5679,11 @@ plot_lgi_age_ses_2 <-
   ) +
   geom_line(data = prediction_lgi_age_ses_2, linewidth = 0.75) +
   scale_color_viridis_c(
+    name = "Age",
     limits = limits_lgi_age_ses_2,
     breaks = breaks_lgi_age_ses_2,
-    labels = label_number(accuracy = 0.01)
-  ) +
-  scale_fill_viridis_c(
-    limits = limits_lgi_age_ses_2,
-    breaks = breaks_lgi_age_ses_2,
-    labels = label_number(accuracy = 0.01)
+    labels = label_number(accuracy = 0.01),
+    aesthetics = c("color", "fill")
   ) +
   labs(
     title = "LGI-SES Relationship by Age",
@@ -5800,8 +5757,7 @@ plot_age_sex <-
   ) +
   geom_histogram(position = "identity", binwidth = 1, alpha = 0.5) +
   theme_linedraw() +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(title = "Age Distribution by Sex", x = "Age", y = "Count")
 
 plot_age_sex
@@ -5930,8 +5886,7 @@ plot_lgi_age_sex <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_age_sex, linewidth = 0.75) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "LGI Developmental Trajectories by Sex",
     subtitle = model_lgi_age_sex |>
@@ -6229,12 +6184,10 @@ plot_lgi_age_trauma_1 <-
   ) +
   geom_line(data = prediction_lgi_age_trauma_1, linewidth = 0.75) +
   scale_color_viridis_c(
+    name = "Trauma",
     limits = limits_lgi_age_trauma_1,
-    breaks = breaks_lgi_age_trauma_1
-  ) +
-  scale_fill_viridis_c(
-    limits = limits_lgi_age_trauma_1,
-    breaks = breaks_lgi_age_trauma_1
+    breaks = breaks_lgi_age_trauma_1,
+    aesthetics = c("color", "fill")
   ) +
   labs(
     title = "LGI Developmental Trajectories by Trauma",
@@ -6242,9 +6195,7 @@ plot_lgi_age_trauma_1 <-
       pluck("gam", "formula") |>
       deparse1(),
     x = "Age",
-    y = "LGI (global)",
-    color = "Trauma",
-    fill = "Trauma"
+    y = "LGI (global)"
   ) +
   theme_linedraw()
 
@@ -6305,14 +6256,11 @@ plot_lgi_age_trauma_2 <-
   ) +
   geom_line(data = prediction_lgi_age_trauma_2, linewidth = 0.75) +
   scale_color_viridis_c(
+    name = "Age",
     limits = limits_lgi_age_trauma_2,
     breaks = breaks_lgi_age_trauma_2,
-    labels = label_number(accuracy = 0.01)
-  ) +
-  scale_fill_viridis_c(
-    limits = limits_lgi_age_trauma_2,
-    breaks = breaks_lgi_age_trauma_2,
-    labels = label_number(accuracy = 0.01)
+    labels = label_number(accuracy = 0.01),
+    aesthetics = c("color", "fill")
   ) +
   labs(
     title = "LGI-Trauma Relationship by Age",
@@ -6321,8 +6269,6 @@ plot_lgi_age_trauma_2 <-
       deparse1(),
     x = "Trauma*",
     y = "LGI (global)",
-    color = "Age",
-    fill = "Age",
     caption = str_c(
       "*Trauma exposure is a discrete variable (0-9).",
       "Jitter is applied solely for visualization.",
@@ -6398,8 +6344,7 @@ plot_ses_sex <-
   ) +
   geom_histogram(position = "identity", binwidth = 0.2, alpha = 0.5) +
   theme_linedraw() +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(title = "SES Distribution by Sex", x = "SES", y = "Count")
 
 plot_ses_sex
@@ -6595,8 +6540,7 @@ plot_lgi_ses_sex <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_ses_sex, linewidth = 0.75) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "SES LGI Relationship by Sex",
     subtitle = model_lgi_ses_sex |>
@@ -6881,14 +6825,11 @@ plot_lgi_ses_trauma_1 <-
   ) +
   geom_line(data = prediction_lgi_ses_trauma_1, linewidth = 0.75) +
   scale_color_viridis_c(
+    name = "SES",
     limits = limits_lgi_ses_trauma_1,
     breaks = breaks_lgi_ses_trauma_1,
-    labels = label_number(accuracy = 0.1)
-  ) +
-  scale_fill_viridis_c(
-    limits = limits_lgi_ses_trauma_1,
-    breaks = breaks_lgi_ses_trauma_1,
-    labels = label_number(accuracy = 0.1)
+    labels = label_number(accuracy = 0.1),
+    aesthetics = c("color", "fill")
   ) +
   labs(
     title = "LGI Trauma Relationship by SES",
@@ -6897,8 +6838,6 @@ plot_lgi_ses_trauma_1 <-
       deparse1(),
     x = "Trauma*",
     y = "LGI (global)",
-    color = "SES",
-    fill = "SES",
     caption = str_c(
       "*Trauma exposure is a discrete variable (0–9).",
       "Jitter is applied solely for visualization.",
@@ -6957,14 +6896,11 @@ plot_lgi_ses_trauma_2 <-
   ) +
   geom_line(data = prediction_lgi_ses_trauma_2, linewidth = 0.75) +
   scale_color_viridis_c(
+    name = "Trauma",
     limits = limits_lgi_ses_trauma_2,
     breaks = breaks_lgi_ses_trauma_2,
-    labels = label_number(accuracy = 0.1)
-  ) +
-  scale_fill_viridis_c(
-    limits = limits_lgi_ses_trauma_2,
-    breaks = breaks_lgi_ses_trauma_2,
-    labels = label_number(accuracy = 0.1)
+    labels = label_number(accuracy = 0.1),
+    aesthetics = c("color", "fill")
   ) +
   labs(
     title = "LGI SES Relationship by Trauma",
@@ -6972,9 +6908,7 @@ plot_lgi_ses_trauma_2 <-
       pluck("gam", "formula") |>
       deparse1(),
     x = "SES",
-    y = "LGI (global)",
-    color = "Trauma",
-    fill = "Trauma"
+    y = "LGI (global)"
   ) +
   theme_linedraw()
 
@@ -7210,8 +7144,7 @@ plot_lgi_sex_trauma <-
     color = NA
   ) +
   geom_line(data = prediction_lgi_sex_trauma, linewidth = 0.75) +
-  color_scale_sex +
-  fill_scale_sex +
+  scale_sex +
   labs(
     title = "Trauma LGI Relationship by Sex",
     subtitle = model_lgi_sex_trauma |>
