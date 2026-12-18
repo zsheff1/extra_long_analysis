@@ -31,6 +31,7 @@ library(performance)
 library(shadowtext)
 library(scico)
 library(ggalluvial)
+library(ggridges)
 
 # Source
 source("R/mapping.R")
@@ -557,8 +558,7 @@ demo_kable_cross <-
   demo_table_cross |>
   kbl(
     col.names = str_replace(names(demo_table_cross), "char", ""),
-    align = "lccc",
-    caption = "ExtraLong Imaging Sample Demographics",
+    align = "lccc"
   )
 
 for (i in seq_len(nrow(row_hierarchy))) {
@@ -605,8 +605,7 @@ demo_kable_long <-
   demo_table_long |>
   kbl(
     col.names = str_replace(names(demo_table_long), "char", ""),
-    align = "lccc",
-    caption = "ExtraLong Imaging Sample Demographics",
+    align = "lccc"
   )
 
 for (i in seq_len(nrow(row_hierarchy))) {
@@ -620,6 +619,8 @@ for (i in seq_len(nrow(row_hierarchy))) {
 
 demo_kable_long
 ```
+
+### Timepoints
 
 ```{r}
 #| label: sample-long-timepoints-n
@@ -662,6 +663,8 @@ plot_inter_timepoint <-
 
 plot_inter_timepoint
 ```
+
+### Age
 
 ```{r}
 #| label: sample-long-cleveland
@@ -713,6 +716,31 @@ plot_cleveland <-
 
 plot_cleveland
 ```
+
+```{r}
+#| label: sample-long-ridges
+plot_ridges <-
+  ggplot(
+    data = demo |>
+      semi_join(longitudinal, by = join_by(bblid)) |>
+      mutate(timepoint = row_number(pick(age, scanid)), .by = bblid) |>
+      mutate(timepoint = factor(timepoint)),
+    mapping = aes(x = age, y = timepoint, fill = after_stat(x))
+  ) +
+  geom_density_ridges_gradient(
+    stat = "binline",
+    binwidth = 1,
+    draw_baseline = FALSE
+  ) +
+  scale_fill_viridis_c() +
+  labs(x = "Age", y = "Timepoint") +
+  theme_linedraw() +
+  theme(legend.position = "none")
+
+plot_ridges
+```
+
+### Diagnosis
 
 ```{r}
 #| label: sample-long-alluvial-color-cross
@@ -788,16 +816,6 @@ plot_alluvial_cross
 
 ```{r}
 #| label: sample-long-alluvial-color-long
-result_alluvial <-
-  data_alluvial |>
-  select(bblid, group) |>
-  distinct() |>
-  summarize(n = n(), .by = group) |>
-  arrange(group) |>
-  kbl(col.names = c("Group", "n"))
-
-result_alluvial
-
 plot_alluvial_long <-
   ggplot(
     data = data_alluvial,
@@ -821,7 +839,7 @@ plot_alluvial_long <-
   labs(
     x = "Timepoint",
     y = NULL,
-    title = "Longitudinal Change in Diagnostic Category"
+    title = "Longitudinal Diagnostic Groups"
   ) +
   theme_linedraw() +
   theme(
@@ -834,76 +852,19 @@ plot_alluvial_long <-
   )
 
 plot_alluvial_long
+
+result_alluvial <-
+  data_alluvial |>
+  select(bblid, group) |>
+  distinct() |>
+  summarize(n = n(), .by = group) |>
+  arrange(group) |>
+  kbl(col.names = c("Group", "n"))
+
+result_alluvial
 ```
 
-## Clean Subsample
-
-The "Clean Subsample" consists of people where imaging data is available, who did not endorse any trauma exposures, who reported their race as "White", and who are Typically Developing according to `dxpmrv7`. Within each sex, the 25 eligible individuals with brain parenchymal volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the full sample were selected.
-
-```{r}
-#| label: subsample-clean-define
-clean_subsample <-
-  demo |>
-  full_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
-  full_join(
-    global_volume,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-one"
-  ) |>
-  drop_na(volume) |>
-  mutate(volume_median = median(volume), .by = sex) |>
-  semi_join(drop_na(global_lgi), by = join_by(bblid, scanid)) |>
-  semi_join(filter(env, trauma == 0), by = join_by(bblid)) |>
-  filter(race == "White", dx_3 == "TD") |>
-  slice_min(
-    abs(volume - volume_median),
-    n = 1,
-    with_ties = FALSE,
-    by = bblid
-  ) |>
-  slice_min(abs(volume - volume_median), n = 25, with_ties = FALSE, by = sex) |>
-  select(bblid, scanid) |>
-  arrange(bblid, scanid)
-```
-
-```{r}
-#| label: subsample-clean-kable
-demo_subsample <-
-  demo |>
-  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
-  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
-  semi_join(clean_subsample, by = join_by(bblid, scanid)) |>
-  demo_summarize(group = "Clean Subsample")
-
-demo_table_subsample <-
-  inner_join(
-    demo_full,
-    demo_subsample,
-    by = join_by(char),
-    relationship = "one-to-one"
-  )
-
-demo_kable_subsample <-
-  demo_table_subsample |>
-  kbl(
-    col.names = str_replace(names(demo_table_subsample), "char", ""),
-    align = "lccc",
-    caption = "ExtraLong Imaging Sample Demographics",
-  )
-
-for (i in seq_len(nrow(row_hierarchy))) {
-  demo_kable_subsample <- demo_kable_subsample |>
-    group_rows(
-      group = row_hierarchy$Category[i],
-      start_row = row_hierarchy$start[i],
-      end_row = row_hierarchy$end[i]
-    )
-}
-
-demo_kable_subsample
-```
-
-## Sensitivity Analysis by Race
+## Race Subsamples
 
 ```{r}
 #| label: subsample-race-define
@@ -955,8 +916,7 @@ demo_kable_race <-
   demo_table_race |>
   kbl(
     col.names = str_replace(names(demo_table_race), "char", ""),
-    align = "lccc",
-    caption = "ExtraLong Imaging Sample Demographics",
+    align = "lccc"
   )
 
 for (i in seq_len(nrow(row_hierarchy))) {
@@ -971,7 +931,68 @@ for (i in seq_len(nrow(row_hierarchy))) {
 demo_kable_race
 ```
 
-## LGI-Volume Tertile Groups
+## Clean Subsample
+
+The "Clean Subsample" consists of participants from the [cross sectional sample](#cross-sectional-sample) where imaging data is available, who did not endorse any trauma exposures, who reported their race as "White", and who are Typically Developing according to `dxpmrv7`. Within each sex, the 25 eligible individuals with whole-brain volume, `BrainSegVolNotVent`, closest to the sex-specific median volume of the [cross sectional sample](#cross-sectional-sample) were selected.
+
+```{r}
+#| label: subsample-clean-define
+clean_subsample <-
+  demo |>
+  full_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  full_join(
+    global_volume,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-one"
+  ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
+  drop_na(volume) |>
+  mutate(volume_median = median(volume), .by = sex) |>
+  semi_join(drop_na(global_lgi), by = join_by(bblid, scanid)) |>
+  semi_join(filter(env, trauma == 0), by = join_by(bblid)) |>
+  filter(race == "White", dx_3 == "TD") |>
+  slice_min(abs(volume - volume_median), n = 25, with_ties = FALSE, by = sex) |>
+  select(bblid, scanid) |>
+  arrange(bblid, scanid)
+```
+
+```{r}
+#| label: subsample-clean-kable
+demo_subsample <-
+  demo |>
+  left_join(env, by = join_by(bblid), relationship = "many-to-one") |>
+  left_join(dx, by = join_by(bblid, scanid), relationship = "one-to-one") |>
+  semi_join(clean_subsample, by = join_by(bblid, scanid)) |>
+  demo_summarize(group = "Clean Subsample")
+
+demo_table_subsample <-
+  inner_join(
+    demo_full,
+    demo_subsample,
+    by = join_by(char),
+    relationship = "one-to-one"
+  )
+
+demo_kable_subsample <-
+  demo_table_subsample |>
+  kbl(
+    col.names = str_replace(names(demo_table_subsample), "char", ""),
+    align = "lccc"
+  )
+
+for (i in seq_len(nrow(row_hierarchy))) {
+  demo_kable_subsample <- demo_kable_subsample |>
+    group_rows(
+      group = row_hierarchy$Category[i],
+      start_row = row_hierarchy$start[i],
+      end_row = row_hierarchy$end[i]
+    )
+}
+
+demo_kable_subsample
+```
+
+## Gyrification-Volume Tertile Groups
 
 ```{r}
 #| label: tertile-groups
@@ -1045,8 +1066,7 @@ demo_table_tertile <-
 demo_kable_tertile <- demo_table_tertile |>
   kbl(
     col.names = str_replace(names(demo_table_tertile), "char", ""),
-    align = "lcccc",
-    caption = "Gyrification-Volume Tertile Groups Demographics",
+    align = "lcccc"
   )
 
 for (i in seq_len(nrow(row_hierarchy))) {
@@ -1070,8 +1090,8 @@ plot_lgi_vol_tertile <-
   geom_point(alpha = 0.75, size = 1) +
   color_scale_group +
   labs(
-    x = "Global LGI",
-    y = "Brain Volume"
+    x = "Gyrification",
+    y = "Volume"
   ) +
   theme_linedraw() +
   theme(legend.position = "bottom")
@@ -1079,11 +1099,9 @@ plot_lgi_vol_tertile <-
 plot_lgi_vol_tertile
 ```
 
-# Local Gyrification Index
+# Surface Metrics
 
-Local Gyrification Index (LGI) is a measure of cortical gyrification. Prior to calculating LGI, the FreeSurfer pipeline has already reconstructed the pial surface. To calculate LGI FreeSurfer performs morphological closing, which is analogous to wrapping the cortical surface tightly in cellophane. LGI is then the ratio between the surface area of the pial surface and this abstract outer surface, calculated locally at many points across the cortex.
-
-## Surface Metrics
+## Trajectories
 
 ```{r}
 #| label: surface-metrics-comparison
@@ -1169,6 +1187,10 @@ plot_metrics <-
 plot_metrics
 ```
 
+## Correlation
+
+### Global
+
 ```{r}
 #| label: surface-metrics-correlation
 #| test: {method: correlation, variables: [area, lgi, thickness, volume]}
@@ -1177,7 +1199,7 @@ plot_metrics
 #| scale: global
 surface_labels <- c(
   area = "Area",
-  lgi = "LGI",
+  lgi = "Gyrification",
   thickness = "Thickness",
   volume = "Volume"
 )
@@ -1280,7 +1302,7 @@ results_global_surface <-
     ),
     label = str_c(
       "",
-      str_c("r(", parameter, ") = ", signif(estimate, 3)),
+      sprintf("r = %.3f", estimate),
       if_else(
         p_fdr < 0.001,
         "p < 0.001",
@@ -1322,11 +1344,6 @@ plot_global_surface <-
 plot_global_surface
 ```
 
-## Relationship Between LGI and Volume
-
-### Global LGI vs Brain Parenchymal Volume
-
-There is a significant positive correlation between Global LGI and Brain Parenchymal Volume.
 
 ```{r}
 #| label: lgi-volume-global
@@ -1408,9 +1425,11 @@ plot_lgi_volume_global <-
 plot_lgi_volume_global
 ```
 
-### Regional LGI vs Volume
+### Regional
 
-Gyrification was significantly positively associated with volume in 66 of 68 cortical regions. The strength of the relationship varied widely, from very weak ($\beta = 0.119$) in the Right Frontal Pole to very strong ($\beta = 0.548$) in the Left Rostral Anterior Cingulate. The Right Temporal Pole did not have a significant relationship between gyrification and volume. In the Left Temporal Pole, gyrification was significantly negatively associated with volume ($\beta = -0.0423$).
+#### Gyrification vs Volume
+
+Gyrification was significantly positively associated with volume in 67 of 68 cortical regions. The strength of the relationship varied widely, from very weak ($r = 0.072$) in the Right Temporal Pole to very strong ($r = 0.564$) in the Left Rostral Anterior Cingulate. The Left Temporal Pole did not have a significant relationship between gyrification and volume.
 
 ::: {.collapsible-table data-rows="5"}
 
@@ -1524,226 +1543,14 @@ plot_lgi_volume
 
 :::
 
-## Regionality of Relationship Between LGI and Psychosis
+## Regional Factors
 
-### Psychosis Factors vs Regional Gyrification and Volume
+### Gyrification {#gyrification-factors}
 
-In the model `psychosis ~ lgi + volume`, when controlling for age and sex and with random effects for participants, run for both positive and negative psychosis factors, it was found that volume is significantly associated with negative psychosis symptoms in 10 of 68 regions. The Right Pericalcerine region was the only one significantly positively associated with negative psychosis symptoms ($\beta = 0.0748$). Those regions where volume was significantly negatively associated with negative psychosis symptoms were relatively homogenous in strength ranging from weaker in the Right Entorhinal Cortex ($\beta = -0.0668$) to stronger in the Right Precuneus ($\beta = -0.0868$). There were no significant relationships involving gyrification or positive psychosis sytmpoms.
-
-::: {.collapsible-table data-rows="5"}
-
-```{r}
-#| label: lgi-psy-regional-factor
-#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: [lgi, volume]}
-#| control: {method: residual, variables: [age, sex]}
-#| scale: region
-#| sample: cross sectional
-data_lgi_psy_regional <-
-  demo |>
-  inner_join(
-    imaging,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-many"
-  ) |>
-  inner_join(
-    clinical,
-    by = join_by(bblid, scanid),
-    relationship = "many-to-many"
-  ) |>
-  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
-  filter(
-    type == "bifactor",
-    factor %in% c("Psychosis Positive", "Psychosis Negative")
-  ) |>
-  rename(psychosis = value) |>
-  mutate(region = str_c(laterality, region, sep = "_")) |>
-  drop_na(region, lgi, volume, factor, psychosis, age, sex) |>
-  mutate(
-    across(
-      c(lgi, volume, psychosis),
-      \(x) {
-        gam(x ~ s(age, by = sex) + sex) |>
-          residuals() |>
-          scale() |>
-          as.numeric()
-      }
-    ),
-    .by = c(factor, region)
-  ) |>
-  select(region, lgi, volume, factor, psychosis)
-
-test_lgi_psy_regional <-
-  data_lgi_psy_regional |>
-  nest(.by = c(factor, region)) |>
-  mutate(
-    test = map(data, \(d) lm(psychosis ~ lgi * volume, data = d)),
-    result = map(test, \(t) {
-      t |>
-        tidy(conf.int = TRUE) |>
-        clean_names() |>
-        filter(term %in% c("lgi", "volume", "lgi:volume"))
-    })
-  ) |>
-  unnest(result) |>
-  separate_wider_delim(
-    region,
-    delim = "_",
-    names = c("laterality", "region")
-  ) |>
-  rename(beta = estimate, p = p_value) |>
-  mutate(
-    region = roi_mapping[region],
-    laterality = str_to_title(laterality),
-    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
-    p_fdr = p.adjust(p, method = "fdr"),
-    significance = case_when(
-      p_fdr < 0.001 ~ "***",
-      p_fdr < 0.01 ~ "**",
-      p_fdr < 0.05 ~ "*",
-      .default = ""
-    ),
-    .by = factor
-  )
-
-results_lgi_psy_regional <-
-  test_lgi_psy_regional |>
-  select(factor, term, region, laterality, beta, ci, p, p_fdr, significance) |>
-  arrange(desc(factor), region, laterality, term) |>
-  kbl(
-    col.names = c(
-      "Clinical Factor", "Term", "Region", "Laterality", "\u03b2", "95% CI", "p", "pFDR", ""
-    ),
-    align = "llllrrrl",
-    digits = c(NA, NA, NA, NA, 3, NA, 5, 5, NA)
-  )
-
-results_lgi_psy_regional
-```
-
-:::
-
-### Psychosis Factors vs Lobular Gyrification and Volume
-
-No lobes were found where gyrification or volume were significantly associated with psychosis factors in the full sample when controlling for age and sex.
-
-```{r}
-#| label: lgi-lobular-exploratory
-#| scale: lobe
-#| sample: cross sectional
-plot_lgi_lobe <-
-  ggplot(
-    data = semi_join(imaging_lobe, cross_sectional, by = join_by(bblid, scanid)),
-    mapping = aes(x = lobe, y = lgi)
-  ) +
-  geom_boxplot() +
-  labs(title = "Distribution of Gyrification by Lobe", x = "Lobe", y = "Gyrification") +
-  theme_linedraw()
-
-plot_lgi_lobe
-
-plot_volume_lobe <-
-  ggplot(
-    data = semi_join(imaging_lobe, cross_sectional, by = join_by(bblid, scanid)),
-    mapping = aes(x = lobe, y = volume)
-  ) +
-  geom_boxplot() +
-  labs(title = "Distribution of Volume by Lobe", x = "Lobe", y = "Volume (mm\u00b3)") +
-  theme_linedraw()
-
-plot_volume_lobe
-```
-
-::: {.collapsible-table data-rows="5"}
-
-```{r}
-#| label: lgi-psy-lobular-factor
-#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: [lgi, volume]}
-#| control: {method: residual, variables: [age, sex]}
-#| scale: lobe
-#| sample: cross sectional
-data_lgi_psy_lobular <-
-  demo |>
-  inner_join(
-    imaging_lobe,
-    by = join_by(bblid, scanid),
-    relationship = "one-to-many"
-  ) |>
-  inner_join(
-    clinical,
-    by = join_by(bblid, scanid),
-    relationship = "many-to-many"
-  ) |>
-  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
-  filter(
-    type == "bifactor",
-    factor %in% c("Psychosis Positive", "Psychosis Negative")
-  ) |>
-  rename(psychosis = value) |>
-  drop_na(lobe, lgi, factor, psychosis, age, sex) |>
-  mutate(
-    across(
-      c(lgi, volume, psychosis),
-      \(x) {
-        gam(x ~ s(age) + sex) |>
-          residuals() |>
-          scale() |>
-          as.numeric()
-      }
-    ),
-    .by = c(factor, lobe)
-  ) |>
-  select(lobe, lgi, volume, factor, psychosis)
-
-test_lgi_psy_lobular <-
-  data_lgi_psy_lobular |>
-  nest(.by = c(factor, lobe)) |>
-  mutate(
-    test = map(data, \(d) lm(psychosis ~ lgi + volume, data = d)),
-    result = map(test, \(t) {
-      t |>
-        tidy(conf.int = TRUE) |>
-        clean_names() |>
-        filter(term %in% c("lgi", "volume"))
-    })
-  ) |>
-  unnest(result) |>
-  rename(beta = estimate, p = p_value) |>
-  mutate(
-    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
-    p_fdr = p.adjust(p, method = "fdr"),
-    significance = case_when(
-      p_fdr < 0.001 ~ "***",
-      p_fdr < 0.01 ~ "**",
-      p_fdr < 0.05 ~ "*",
-      .default = ""
-    ),
-    .by = c(factor, term)
-  )
-
-results_lgi_psy_lobular <-
-  test_lgi_psy_lobular |>
-  select(factor, term, lobe, beta, ci, p, p_fdr, significance) |>
-  arrange(desc(factor), lobe, term) |>
-  kbl(
-    col.names = c("Clinical Factor", "Term", "Lobe", "\u03b2", "95% CI", "p", "pFDR", ""),
-    align = "lllrrrrl",
-    digits = c(NA, NA, NA, 3, NA, 5, 5, NA)
-  )
-
-results_lgi_psy_lobular
-```
-
-:::
-
-::: {.content-visible when-profile="archive"}
-
-### Psychosis Factors vs Regional Gyrification Factors
-
-An initial scree plot of regional LGI measures revealed a dominant first factor, suggesting substantial shared variance across cortical regions. To investigate additional regional variation, global LGI was regressed out of each regional LGI measure, and a second scree plot was generated from the residuals to guide the selection of regional factors. An exploratory bifactor model was then fitted to the original regional LGI measures, consisting of one general factor and eight specific regional factors. Bifactor indices, including factor determinacy (FD), were calculated to assess the suitability of the resulting factor scores for subsequent analyses. Only the general factor demonstrated adequate determinacy (FD = 0.995), while all eight regional factors fell below the selected threshold of FD ≥ 0.80 (range: 0.579–0.764). Consequently, the regional factor scores were not retained for downstream analyses.
+An initial scree plot of regional gyrification revealed a dominant first factor, suggesting substantial shared variance across cortical regions. To investigate additional regional variation, whole-brain gyrification was regressed out of each regional measure, and a second scree plot was generated from the residuals to guide the selection of regional factors. An exploratory bifactor model was then fitted to the original non-regressed regional gyrification measures, consisting of one general factor and eight specific regional factors. Bifactor indices, including factor determinacy (FD), were calculated to assess the suitability of the resulting factors for subsequent analyses. Only the general factor demonstrated adequate determinacy ($\mathrm{FD} = 0.995$), while all eight regional factors fell below the selected threshold of $\mathrm{FD} \geq 0.80$ (range: $0.579$–$0.764$). Consequently, the regional gyrification factors were not retained for downstream analyses.
 
 ```{r}
 #| label: lgi-factor-analysis
-#| eval: !expr quarto_profile("archive")
 #| control: {method: residual, variables: [age, sex]}
 #| sample: cross sectional
 imaging_wide <-
@@ -1873,11 +1680,53 @@ plot_loadings <- ggplot() +
 plot_loadings
 ```
 
-:::
+## Lobular Distributions
 
-### Differences in Regional Gyrification and Volume between PS and TD
+### Gyrification {#gyrification-lobe}
 
-LGI is significantly lower in those with psychosis, relative to controls, in 6 of 68 regions. The effect size of these regions was relatively homogeneous with weaker effects in the Right Rostral Middle Frontal region ($\beta = -0.0610$) and stronger effects in the Right Medial Orbitofrontal region ($\beta = -0.157$).
+```{r}
+#| label: dist-lobe-lgi
+#| scale: lobe
+#| metric: lgi
+#| sample: cross sectional
+plot_lgi_lobe <-
+  ggplot(
+    data = semi_join(imaging_lobe, cross_sectional, by = join_by(bblid, scanid)),
+    mapping = aes(x = lobe, y = lgi)
+  ) +
+  geom_boxplot() +
+  labs(title = "Distribution of Gyrification by Lobe", x = "Lobe", y = "Gyrification") +
+  theme_linedraw()
+
+plot_lgi_lobe
+```
+
+### Volume
+
+```{r}
+#| label: dist-lobe-volume
+#| scale: lobe
+#| metric: volume
+#| sample: cross sectional
+plot_volume_lobe <-
+  ggplot(
+    data = semi_join(imaging_lobe, cross_sectional, by = join_by(bblid, scanid)),
+    mapping = aes(x = lobe, y = volume)
+  ) +
+  geom_boxplot() +
+  labs(title = "Distribution of Volume by Lobe", x = "Lobe", y = "Volume (mm\u00b3)") +
+  theme_linedraw()
+
+plot_volume_lobe
+```
+
+## Differences between PS and TD
+
+### Gyrification and Volume
+
+In the [cross sectional sample](#cross-sectional-sample), when controlling for age sex and volume, gyrification is significantly lower in those with psychosis, relative to controls, in 6 of 68 regions. The effect size ranged from $\beta = -0.181$ in the Right Lingual region to $\beta = -0.224$ in the Right Temporal Pole.
+
+In the [same sample](#cross-sectional-sample), when controlling for age sex and gyrification, volume is significantly lower in those with psychosis, relative to controls, in 52 of 68 regions. The effect size ranged from $\beta = -0.129$ in the Right Insula to $\beta = -0.300$ in the Left Inferior Temporal region.
 
 ::: {.collapsible-table data-rows="5"}
 
@@ -2021,7 +1870,91 @@ plot_regional_psy
 
 # Psychopathology (Factor Scores)
 
-General psychopathology showed a significant negative correlation with Global LGI. No such relationship was observed for specific psychopathology factors.
+## Psychosis Trajectories
+
+Within [consistently PS participants in the longitudinal sample](#diagnosis), it was found that negative psychosis symptoms increased with age and positive psychosis symptoms decreased with age.
+
+```{r}
+#| label: clinical-factors-trajectories
+#| sample: longitudinal (long PS)
+data_psy_traj <-
+  inner_join(
+    demo,
+    clinical,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-many"
+  ) |>
+  semi_join(long_group |> filter(group == "PS"), by = join_by(bblid)) |>
+  filter(
+    type == "bifactor",
+    factor %in% c("Psychosis Negative", "Psychosis Positive")
+  ) |>
+  select(bblid, scanid, age, sex, factor, value)
+
+test_psy_traj <-
+  data_psy_traj |>
+  nest(.by = factor) |>
+  mutate(
+    test = map(data, \(d) {
+      gamm(
+        value ~ s(age, by = sex) + sex,
+        random = list(bblid = ~ 1),
+        data = d,
+        method = "REML"
+      )
+    }),
+    results = map(test, \(t) {
+      t$gam |>
+      broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
+      clean_names()
+    })
+  ) |>
+  unnest(results)
+
+prediction_psy_traj <-
+  test_psy_traj |>
+  reframe(
+    predict_response(test[[1]], terms = c("age [n=200]", "sex")) |>
+      as_tibble(),
+    .by = factor
+  ) |>
+  transmute(
+    factor,
+    age = x,
+    sex = group,
+    value = predicted,
+    lower = as.numeric(conf.low),
+    upper = as.numeric(conf.high)
+  )
+
+plot_psy_traj <-
+  ggplot(
+    mapping = aes(x = age, y = value, group = sex, color = sex, fill = sex)
+  ) +
+  geom_point(data = data_psy_traj, alpha = 0.5, size = 1) +
+  geom_ribbon(
+    data = prediction_psy_traj,
+    mapping = aes(ymin = lower, ymax = upper),
+    alpha = 0.5,
+    color = NULL
+  ) +
+  geom_line(data = prediction_psy_traj, linewidth = 0.75) +
+  facet_wrap(~ factor) +
+  color_scale_sex +
+  fill_scale_sex +
+  labs(
+    title = "Trajectories of Psychosis Factor Scores in PS Participants",
+    x = "Age",
+    y = "Factor Score"
+  ) +
+  theme_linedraw()
+
+plot_psy_traj
+```
+
+## Psychopathology Factors vs Whole-Brain Gyrification
+
+General psychopathology and ADHD factors showed a significant negative correlation with whole-brain gyrification in the [cross sectional sample](#cross-sectional-sample) when controlling for age and sex. No such relationship was observed for depression, mania, or psychosis factors.
 
 ```{r}
 #| label: clinical-factors-raw
@@ -2132,91 +2065,192 @@ plot_lgi_clinical <-
 plot_lgi_clinical
 ```
 
-## Psychosis Trajectories
+## Psychosis Factors vs Lobular Gyrification and Volume
 
-Within PS participants, it was found that negative psychosis symptoms become stronger with age and positive psychosis symptoms become weaker with age. These effects are true in both men and women, though they have differing trajectories.
+No lobes were found where [gyrification](#gyrification-lobe) or [volume](#volume) were significantly associated with psychosis factors in the [cross sectional sample](#cross-sectional-sample) when controlling for age and sex.
+
+::: {.collapsible-table data-rows="5"}
 
 ```{r}
-#| label: clinical-factors-trajectories
-#| sample: longitudinal (long PS)
-data_psy_traj <-
+#| label: lgi-psy-lobular-factor
+#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: lobe
+#| sample: cross sectional
+data_lgi_psy_lobular <-
+  demo |>
   inner_join(
-    demo,
-    clinical,
+    imaging_lobe,
     by = join_by(bblid, scanid),
     relationship = "one-to-many"
   ) |>
-  semi_join(long_group |> filter(group == "PS"), by = join_by(bblid)) |>
+  inner_join(
+    clinical,
+    by = join_by(bblid, scanid),
+    relationship = "many-to-many"
+  ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
   filter(
     type == "bifactor",
-    factor %in% c("Psychosis Negative", "Psychosis Positive")
+    factor %in% c("Psychosis Positive", "Psychosis Negative")
   ) |>
-  select(bblid, scanid, age, sex, factor, value)
-
-test_psy_traj <-
-  data_psy_traj |>
-  nest(.by = factor) |>
+  rename(psychosis = value) |>
+  drop_na(lobe, lgi, factor, psychosis, age, sex) |>
   mutate(
-    test = map(data, \(d) {
-      gamm(
-        value ~ s(age, by = sex) + sex,
-        random = list(bblid = ~ 1),
-        data = d,
-        method = "REML"
-      )
-    }),
-    results = map(test, \(t) {
-      t$gam |>
-      broom.mixed::tidy(effects = "fixed", conf.int = TRUE) |>
-      clean_names()
+    across(
+      c(lgi, volume, psychosis),
+      \(x) {
+        gam(x ~ s(age) + sex) |>
+          residuals() |>
+          scale() |>
+          as.numeric()
+      }
+    ),
+    .by = c(factor, lobe)
+  ) |>
+  select(lobe, lgi, volume, factor, psychosis)
+
+test_lgi_psy_lobular <-
+  data_lgi_psy_lobular |>
+  nest(.by = c(factor, lobe)) |>
+  mutate(
+    test = map(data, \(d) lm(psychosis ~ lgi + volume, data = d)),
+    result = map(test, \(t) {
+      t |>
+        tidy(conf.int = TRUE) |>
+        clean_names() |>
+        filter(term %in% c("lgi", "volume"))
     })
   ) |>
-  unnest(results)
-
-prediction_psy_traj <-
-  test_psy_traj |>
-  reframe(
-    predict_response(test[[1]], terms = c("age [n=200]", "sex")) |>
-      as_tibble(),
-    .by = factor
-  ) |>
-  transmute(
-    factor,
-    age = x,
-    sex = group,
-    value = predicted,
-    lower = as.numeric(conf.low),
-    upper = as.numeric(conf.high)
+  unnest(result) |>
+  rename(beta = estimate, p = p_value) |>
+  mutate(
+    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
+    p_fdr = p.adjust(p, method = "fdr"),
+    significance = case_when(
+      p_fdr < 0.001 ~ "***",
+      p_fdr < 0.01 ~ "**",
+      p_fdr < 0.05 ~ "*",
+      .default = ""
+    ),
+    .by = c(factor, term)
   )
 
-plot_psy_traj <-
-  ggplot(
-    mapping = aes(x = age, y = value, group = sex, color = sex, fill = sex)
-  ) +
-  geom_point(data = data_psy_traj, alpha = 0.5, size = 1) +
-  geom_ribbon(
-    data = prediction_psy_traj,
-    mapping = aes(ymin = lower, ymax = upper),
-    alpha = 0.5,
-    color = NULL
-  ) +
-  geom_line(data = prediction_psy_traj, linewidth = 0.75) +
-  facet_wrap(~ factor) +
-  color_scale_sex +
-  fill_scale_sex +
-  labs(
-    title = "Trajectories of Psychosis Factor Scores in PS Participants",
-    x = "Age",
-    y = "Factor Score"
-  ) +
-  theme_linedraw()
+results_lgi_psy_lobular <-
+  test_lgi_psy_lobular |>
+  select(factor, term, lobe, beta, ci, p, p_fdr, significance) |>
+  arrange(desc(factor), lobe, term) |>
+  kbl(
+    col.names = c("Clinical Factor", "Term", "Lobe", "\u03b2", "95% CI", "p", "pFDR", ""),
+    align = "lllrrrrl",
+    digits = c(NA, NA, NA, 3, NA, 5, 5, NA)
+  )
 
-plot_psy_traj
+results_lgi_psy_lobular
 ```
+
+:::
+
+## Psychosis Factors vs Regional Gyrification and Volume
+
+In the linear model `psychosis ~ lgi + volume`, when controlling for age and sex in the [cross sectional sample](#cross-sectional-sample), run for both positive and negative psychosis factors it was found that no regions had a significant relationship between these surface metrics and psychosis factors. 
+
+::: {.collapsible-table data-rows="5"}
+
+```{r}
+#| label: lgi-psy-regional-factor
+#| test: {method: lm, dv: [psychosis positive, psychosis negative], iv: [lgi, volume]}
+#| control: {method: residual, variables: [age, sex]}
+#| scale: region
+#| sample: cross sectional
+data_lgi_psy_regional <-
+  demo |>
+  inner_join(
+    imaging,
+    by = join_by(bblid, scanid),
+    relationship = "one-to-many"
+  ) |>
+  inner_join(
+    clinical,
+    by = join_by(bblid, scanid),
+    relationship = "many-to-many"
+  ) |>
+  semi_join(cross_sectional, by = join_by(bblid, scanid)) |>
+  filter(
+    type == "bifactor",
+    factor %in% c("Psychosis Positive", "Psychosis Negative")
+  ) |>
+  rename(psychosis = value) |>
+  mutate(region = str_c(laterality, region, sep = "_")) |>
+  drop_na(region, lgi, volume, factor, psychosis, age, sex) |>
+  mutate(
+    across(
+      c(lgi, volume, psychosis),
+      \(x) {
+        gam(x ~ s(age, by = sex) + sex) |>
+          residuals() |>
+          scale() |>
+          as.numeric()
+      }
+    ),
+    .by = c(factor, region)
+  ) |>
+  select(region, lgi, volume, factor, psychosis)
+
+test_lgi_psy_regional <-
+  data_lgi_psy_regional |>
+  nest(.by = c(factor, region)) |>
+  mutate(
+    test = map(data, \(d) lm(psychosis ~ lgi + volume, data = d)),
+    result = map(test, \(t) {
+      t |>
+        tidy(conf.int = TRUE) |>
+        clean_names() |>
+        filter(term %in% c("lgi", "volume", "lgi:volume"))
+    })
+  ) |>
+  unnest(result) |>
+  separate_wider_delim(
+    region,
+    delim = "_",
+    names = c("laterality", "region")
+  ) |>
+  rename(beta = estimate, p = p_value) |>
+  mutate(
+    region = roi_mapping[region],
+    laterality = str_to_title(laterality),
+    ci = sprintf(fmt = "[%.3f, %.3f]", conf_low, conf_high),
+    p_fdr = p.adjust(p, method = "fdr"),
+    significance = case_when(
+      p_fdr < 0.001 ~ "***",
+      p_fdr < 0.01 ~ "**",
+      p_fdr < 0.05 ~ "*",
+      .default = ""
+    ),
+    .by = factor
+  )
+
+results_lgi_psy_regional <-
+  test_lgi_psy_regional |>
+  select(factor, term, region, laterality, beta, ci, p, p_fdr, significance) |>
+  arrange(desc(factor), region, laterality, term) |>
+  kbl(
+    col.names = c(
+      "Clinical Factor", "Term", "Region", "Laterality", "\u03b2", "95% CI", "p", "pFDR", ""
+    ),
+    align = "llllrrrl",
+    digits = c(NA, NA, NA, NA, 3, NA, 5, 5, NA)
+  )
+
+results_lgi_psy_regional
+```
+
+:::
+
 
 # Psychopathology (Binary GOASSESS)
 
-At the category level, participants with behavior disorders had significantly lower global LGI than participants without behavior disorders when correcting for age and sex. No such relationship was observed for anxiety disorders, eating disorders, mood disorders, or positive psychosis symptoms. At the individual disorder level, only conduct disorder and oppositional defiance disorder show this significant difference. In post-hoc sensitivity analyses in subsamples with only white participants and only black participants, these results did not survive, suggesting they were driven by race effects in both gyrificaiton and also in GOASSESS behavioral disorder diagnoses.
+At the [category level](#differences-in-whole-brain-gyrification-between-goassess-categories), participants with behavior disorders had significantly lower whole-brain gyrification than participants without behavior disorders when correcting for age and sex in the [cross sectional sample](#cross-sectional-sample). No such relationship was observed for anxiety disorders, eating disorders, mood disorders, or positive psychosis symptoms. At the individual disorder level, only [conduct disorder and oppositional defiance disorder show this significant difference](#behavior-disorders). In post-hoc sensitivity analyses in subsamples [with only white participants](#sensitivity-in-white-participants) and [with only black participants](#sensitivity-in-black-participants), these results did not survive.
 
 ## Comorbidities
 
@@ -2263,7 +2297,7 @@ plot_comorbid <- upset(
 plot_comorbid
 ```
 
-## Differences in Global LGI Between GOASSESS Categories
+## Differences in Whole-Brain Gyrification Between GOASSESS Categories
 
 ```{r}
 #| label: lgi-goa-cat
@@ -2410,7 +2444,7 @@ plot_lgi_goa_cat <-
 plot_lgi_goa_cat
 ```
 
-## Differences in Global LGI Between GOASSESS Disorders
+## Differences in Whole-Brain Gyrification Between GOASSESS Disorders
 
 ```{r}
 #| label: lgi-goa-dis
@@ -3218,9 +3252,9 @@ plot_lgi_goa_psy
 
 ## Association of CNB Performance and Global LGI
 
-### Full Sample
+### Cross Sectional Sample
 
-Global LGI is significantly positvely associated with CNB accuracy in all domains when controlling for age and sex in the full sample. Global LGI was also significantly positvely associated with speed in overall cognition, complex cognition, social cognition, discounting, and motor; it was significantly negatively associated with speed in Executive Functioning when controlling for age and sex in the full sample. Results in the discounting domain should be interpreted carefully due to the small sample size.
+Whole-brain gyrification is significantly positvely correlated with CNB accuracy in all domains when controlling for age and sex in the [cross sectional sample](#cross-sectional-sample). Whole-brain gyrificatioon was also significantly positvely correlated with speed in complex cognition, and was significantly negatively correlated with speed in the executive functioning and motor domains.
 
 ```{r}
 #| label: lgi-cnb-full
@@ -3299,7 +3333,7 @@ results_lgi_cnb_acc <-
     col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Accuracy with Global LGI"
+    caption = "Correlation of Whole-Brain Gyrification with CNB Accuracy"
   )
 
 results_lgi_cnb_acc
@@ -3329,8 +3363,8 @@ plot_lgi_cnb_acc <-
   ) +
   facet_wrap(~ domain, labeller = labeller_lgi_cnb_acc) +
   labs(
-    title = "Relationship Between Global LGI and CNB Accuracy",
-    x = "Global LGI",
+    title = "Correlation of Whole-Brain Gyrification with CNB Accuracy",
+    x = "Gyrification",
     y = "Accuracy"
   ) +
   theme_linedraw()
@@ -3356,7 +3390,7 @@ results_lgi_cnb_spd <-
     col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Speed with Global LGI"
+    caption = "Correlation of Whole-Brain Gyrification with CNB Speed"
   )
 
 results_lgi_cnb_spd
@@ -3386,8 +3420,8 @@ plot_lgi_cnb_spd <-
   ) +
   facet_wrap(~ domain, labeller = labeller_lgi_cnb_spd) +
   labs(
-    title = "Relationship Between Global LGI and CNB Speed",
-    x = "Global LGI",
+    title = "Correlation of Whole-Brain Gyrification with CNB Speed",
+    x = "Gyrification",
     y = "Speed"
   ) +
   theme_linedraw()
@@ -3395,9 +3429,9 @@ plot_lgi_cnb_spd <-
 plot_lgi_cnb_spd
 ```
 
-### Full Sample - Volume Regressed
+### Cross Sectional Sample - Volume Regressed
 
-Global LGI is significantly positvely associated with CNB accuracy in all domains except social cognition when controlling for age and sex in the full sample. Global LGI was significantly negatively associated with speed in executive functioning and memory domains when controlling for age and sex in the full sample. Results in the discounting domain should be interpreted carefully due to the small sample size.
+Whole-brain gyrification is significantly positvely associated with CNB accuracy in the overall cognition, executive functioning, and complex cognition domains when controlling for age sex and volume in the [cross sectional sample](#cross-sectional-sample). Whole-brain gyrification was significantly negatively associated with speed in executive functioning and memory domains when controlling for age sex and volume in the [cross sectional sample](#cross-sectional-sample). Results in the discounting domain should be interpreted carefully due to the small sample size.
 
 ```{r}
 #| label: lgi-cnb-full-no-vol
@@ -3510,7 +3544,7 @@ plot_cnb_lgi_heatmap <-
     na.value = "white"
   ) +
   labs(
-    title = "Effect of LGI on CNB Performance",
+    title = "Correlation of Whole-Brain Gyrification with CNB Performance",
     x = "Measure",
     y = "Domain",
     fill = "r"
@@ -3539,7 +3573,7 @@ results_lgi_cnb_no_vol_acc <-
     col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Accuracy with Global LGI"
+    caption = "Correlation of Whole-Brain Gyrification with CNB Accuracy"
   )
 
 results_lgi_cnb_no_vol_acc
@@ -3569,7 +3603,7 @@ plot_lgi_cnb_no_vol_acc <-
   ) +
   facet_wrap(~ domain, labeller = labeller_lgi_cnb_no_vol_acc) +
   labs(
-    title = "Relationship Between Global LGI and CNB Accuracy",
+    title = "Correlation of Whole-Brain Gyrification with CNB Accuracy",
     subtitle = "Age, Sex, Volume Regressed",
     x = "Global LGI",
     y = "Accuracy"
@@ -3597,7 +3631,7 @@ results_lgi_cnb_no_vol_spd <-
     col.names = c("Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Speed with Global LGI"
+    caption = "Correlation of Whole-Brain Gyrification with CNB Speed"
   )
 
 results_lgi_cnb_no_vol_spd
@@ -3625,9 +3659,9 @@ plot_lgi_cnb_no_vol_spd <-
     alpha = 0.5,
     linewidth = 0.75
   ) +
-  facet_wrap(~ domain, ncol = 4, labeller = labeller_lgi_cnb_no_vol_spd) +
+  facet_wrap(~ domain, labeller = labeller_lgi_cnb_no_vol_spd) +
   labs(
-    title = "Relationship Between Global LGI and CNB Speed",
+    title = "Correlation of Whole-Brain Gyrification with CNB Speed",
     subtitle = "Age, Sex, Volume Regressed",
     x = "Global LGI",
     y = "Speed"
@@ -3639,7 +3673,9 @@ plot_lgi_cnb_no_vol_spd
 
 ### Full Sample - LGI & Volume Interaction
 
-To investigate the relative impacts of gyrification and volume on cognition, a mixed effects model of the form `cognition ~ lgi * volume` was run for both speed and accuracy across all CNB domains while controlling for age and sex, and with random effects for participants. It was found that gyrification was significantly positively associated with accuracy in overall cognition as well as in the executive, memory, and complex cognition domains. Additionally, volume was significantly positively associated with accuracy in overall cognition and in the executive, memory, complex, and social domains. Gyrification was significantly negatively associated with speed in the executive and memory domains. Volume was signifantly positively associated with speed in overall cognition as well as in the executive, memory, complex, social, and motor domains. The interaction of volume and gyrification was not significantly associated with accuracy or speed in any domains tested.
+To investigate the relative impacts of gyrification and volume on cognition, a linear model of the form `cognition ~ lgi * volume` was run for both speed and accuracy across all CNB domains while controlling for age and sex, in the [cross sectional sample](#cross-sectional-sample). It was found that gyrification was significantly positively associated with accuracy in overall cognition as well as in the executive, and complex cognition domains. Additionally, volume was significantly positively associated with accuracy in all domains. There were significant `gyrification:volume` interactions for accuracy in the overall and social domains.
+
+Gyrification was significantly negatively associated with speed in the executive and memory domains. Volume was signifantly positively associated with speed in all domains. The interaction of volume and gyrification was not significantly associated with speed in any domains tested.
 
 ```{r}
 #| label: cnb-lgi-vol
@@ -3743,7 +3779,7 @@ results_lgi_cnb_lv_acc <-
     col.names = c("Domain", "Term", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Accuracy with Global LGI and Volume"
+    caption = "Association of CNB Accuracy with Whole-Brain Gyrification and Volume"
   )
 
 results_lgi_cnb_lv_acc
@@ -3803,9 +3839,9 @@ plot_cnb_lgi_vol_acc <-
   scale_fill_viridis_c(breaks = group_levels) +
   facet_wrap(~ domain, labeller = labeller_cnb_lgi_vol_acc) +
   labs(
-    title = "Association of CNB Accuracy and Global LGI at Different Volume Levels",
+    title = "Association of CNB Accuracy with Whole-Brain Gyrification at Different Volume Levels",
     subtitle = "Age and Sex Regressed",
-    x = "Global LGI",
+    x = "Gyrification",
     y = "Accuracy",
     color = "Volume",
     fill = "Volume"
@@ -3867,12 +3903,12 @@ plot_cnb_vol_lgi_acc <-
   scale_fill_viridis_c(breaks = group_levels) +
   facet_wrap(~ domain, labeller = labeller_cnb_vol_lgi_acc) +
   labs(
-    title = "Association of CNB Accuracy and Volume at Different Global LGI Levels",
+    title = "Association of CNB Accuracy with Whole-Brain Volume at Different Gyrification Levels",
     subtitle = "Age and Sex Regressed",
     x = "Volume",
     y = "Accuracy",
-    color = "LGI",
-    fill = "LGI"
+    color = "Gyrification",
+    fill = "Gyrification"
   ) +
   theme_linedraw()
 
@@ -3896,7 +3932,7 @@ results_lgi_cnb_lv_spd <-
     col.names = c("Domain", "Term", "\u03b2", "95% CI", "p", "pFDR", ""),
     align = "lrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Speed with Global LGI and Volume"
+    caption = "Association of CNB Speed with Whole-Brain Gyrification and Volume"
   )
 
 results_lgi_cnb_lv_spd
@@ -3954,11 +3990,11 @@ plot_cnb_lgi_vol_spd <-
   geom_line(data = predictions_cnb_lgi_vol_spd, linewidth = 0.5) +
   scale_color_viridis_c(breaks = group_levels) +
   scale_fill_viridis_c(breaks = group_levels) +
-  facet_wrap(~ domain, ncol = 4, labeller = labeller_cnb_lgi_vol_spd) +
+  facet_wrap(~ domain, labeller = labeller_cnb_lgi_vol_spd) +
   labs(
-    title = "Association of CNB Speed and Global LGI at Different Volume Levels",
+    title = "Association of CNB Speed and Whole-Brain Gyrification at Different Volume Levels",
     subtitle = "Age and Sex Regressed",
-    x = "Global LGI",
+    x = "Gyrification",
     y = "Speed",
     color = "Volume",
     fill = "Volume"
@@ -4020,12 +4056,12 @@ plot_cnb_vol_lgi_spd <-
   scale_fill_viridis_c(breaks = group_levels) +
   facet_wrap(~ domain, labeller = labeller_cnb_vol_lgi_spd) +
   labs(
-    title = "Association of CNB Speed and Volume at Different Global LGI Levels",
+    title = "Association of CNB Speed with Whole-Brain Volume at Different Gyrification Levels",
     subtitle = "Age and Sex Regressed",
     x = "Volume",
     y = "Speed",
-    color = "LGI",
-    fill = "LGI"
+    color = "Gyrification",
+    fill = "Gyrification"
   ) +
   theme_linedraw()
 
@@ -4034,7 +4070,7 @@ plot_cnb_vol_lgi_spd
 
 ### Clean Subsample
 
-Gyrification is not significantly associated with CNB accuracy in the clean subsample when controlling for age and sex. Gyrification was significantly negatively associated with speed in the executive and memory domains in the clean subsample when controlling for age and sex.
+Gyrification is not significantly correlated with CNB accuracy in the [clean subsample](#clean-subsample) when controlling for age and sex. Gyrification was significantly negatively correlated with speed in the executive and memory domains in the clean subsample when controlling for age and sex.
 
 ```{r}
 #| label: lgi-cnb-clean
@@ -4101,7 +4137,7 @@ results_lgi_cnb_clean <-
     col.names = c("Measure", "Domain", "r", "95% CI", "p", "pFDR", ""),
     align = "llrrrrl",
     digits = c(NA, NA, 3, NA, 5, 5, NA),
-    caption = "Association of CNB Performance with Global LGI"
+    caption = "Correlation of CNB Performance and Whole-Brain Gyrification"
   )
 
 results_lgi_cnb_clean
@@ -4132,8 +4168,8 @@ plot_lgi_cnb_clean <-
   facet_wrap(~ domain, ncol = 3, labeller = labeller_lgi_cnb_clean) +
   labs(
     title =
-      "Relationship Between Global LGI and CNB Speed in the Clean Subsample",
-    x = "Global LGI",
+      "Correlation of Whole-Brain Gyrification and CNB Speed in the Clean Subsample",
+    x = "Gyrification",
     y = "Speed"
   ) +
   theme_linedraw()
@@ -7188,39 +7224,3 @@ plot_lgi_sex_trauma <-
 
 plot_lgi_sex_trauma
 ```
-
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll(".collapsible-table").forEach(container => {
-    const n = Number(container.dataset.rows ?? 5);
-
-    container.querySelectorAll("table").forEach(table => {
-      const rows = [...table.querySelectorAll("tbody tr")];
-
-      if (rows.length <= n) return;
-
-      rows.slice(n).forEach(row => row.hidden = true);
-
-      const button = document.createElement("button");
-      button.textContent = `Show more`;
-      button.className = "collapsible-table-button";
-
-      let expanded = false;
-
-      button.addEventListener("click", () => {
-        expanded = !expanded;
-
-        rows.slice(n).forEach(row => {
-          row.hidden = !expanded;
-        });
-
-        button.textContent = expanded
-          ? "Show less"
-          : `Show more`;
-      });
-
-      table.insertAdjacentElement("afterend", button);
-    });
-  });
-});
-</script>

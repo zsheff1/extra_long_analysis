@@ -6,6 +6,7 @@ profile:
 
 format:
   html:
+    include-after-body: scripts.html
     toc: true
     toc-depth: 4
     embed-resources: true
@@ -16,4 +17,3 @@ knitr:
     out.width: "100%"
 
 bibliography: references.bib
-csl: biological-psychiatry.csl

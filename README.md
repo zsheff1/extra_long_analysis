@@ -39,15 +39,13 @@ extra_long_analysis/
 ├── _quarto.yml
 ├── _quarto-scratch.yml
 ├── _quarto-presentation.yml
-├── references.bib
-└── biological-psychiatry.csl
+└── references.bib
 ```
 
 - **`lgi.qmd`** — Main analysis document, containing data preparation, statistical analyses, visualizations, and results.
 - **`R/`** — Supporting functions for variable mapping, plotting, and statistical reporting.
 - **`_quarto*.yml`** — Quarto project configuration and rendering profiles.
 - **`references.bib`** — Bibliography maintained through Zotero and Better BibTeX.
-- **`biological-psychiatry.csl`** — Citation formatting for *Biological Psychiatry*.
 
 ## Reproducibility
 
